@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 $uri = rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
 if ($uri === '/') {
-    require __DIR__ . DIRECTORY_SEPARATOR . 'DALUYAN-UIM.html';
+    require __DIR__ . DIRECTORY_SEPARATOR . 'index.php';
     return true;
 }
 
