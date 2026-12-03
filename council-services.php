@@ -78,12 +78,12 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
 <body>
   <header class="site-header">
     <div class="wrap nav">
-      <a href="DALUYAN-UIM.html" class="portal-brand" aria-label="DALUYAN home">
+      <a href="DALUYAN-UIM.php" class="portal-brand" aria-label="DALUYAN home">
         <span class="portal-brand-mark" aria-hidden="true"><span><i class="fa-solid fa-shield-halved"></i></span></span>
         <span><span class="portal-brand-name">DALUYAN</span><span class="portal-brand-sub">SSC-UIM</span></span>
       </a>
       <nav class="nav-links" aria-label="Council navigation">
-        <a href="DALUYAN-UIM.html#directory">Committee Directory</a>
+        <a href="DALUYAN-UIM.php#directory">Committee Directory</a>
         <a href="mechanism-tools.html">Mechanism Tools</a>
         <button class="signout" type="button" id="signout">Sign Out</button>
       </nav>

@@ -161,7 +161,7 @@ function daluyan_workspace_scope(array $user, string $resource): array
     return ['type' => 'self', 'committees' => []];
 }
 
-function daluyan_scope_predicate(array $user, string $resource, string $recordUserId): array
+function daluyan_scope_predicate(array $user, string $resource, string $recordUserId, string $parameterPrefix = 'scope'): array
 {
     $scope = daluyan_workspace_scope($user, $resource);
     if ($scope['type'] === 'all') {
@@ -171,7 +171,7 @@ function daluyan_scope_predicate(array $user, string $resource, string $recordUs
         $placeholders = [];
         $params = [];
         foreach ($scope['committees'] as $index => $committee) {
-            $key = 'scope_' . $index;
+            $key = $parameterPrefix . '_' . $index;
             $placeholders[] = ':' . $key;
             $params[$key] = $committee;
         }
@@ -181,7 +181,134 @@ function daluyan_scope_predicate(array $user, string $resource, string $recordUs
             'params' => $params
         ];
     }
-    return ['sql' => $recordUserId . ' = :scope_user_id', 'params' => ['scope_user_id' => (int) $user['id']]];
+    $key = $parameterPrefix . '_user_id';
+    return ['sql' => $recordUserId . ' = :' . $key, 'params' => [$key => (int) $user['id']]];
+}
+
+function daluyan_committee_directory(): array
+{
+    $statement = daluyan_db()->query(
+        'SELECT c.committee_key AS committeeKey, c.full_title AS name, c.icon,
+                u.id AS memberId, u.name AS memberName, u.email, u.position, u.active
+         FROM committees c
+         LEFT JOIN user_committees uc ON uc.committee_key = c.committee_key
+         LEFT JOIN users u ON u.id = uc.user_id AND u.directory_visible = 1
+         ORDER BY c.full_title, c.committee_key, u.name, u.id'
+    );
+
+    $committees = [];
+    foreach ($statement->fetchAll() as $row) {
+        $committeeKey = (string) $row['committeeKey'];
+        if (!isset($committees[$committeeKey])) {
+            $committees[$committeeKey] = [
+                'key' => $committeeKey,
+                'name' => (string) $row['name'],
+                'icon' => (string) $row['icon'],
+                'members' => []
+            ];
+        }
+        if ($row['memberId'] !== null) {
+            $committees[$committeeKey]['members'][] = [
+                'id' => (int) $row['memberId'],
+                'name' => (string) $row['memberName'],
+                'email' => (string) $row['email'],
+                'position' => (string) $row['position'],
+                'active' => (bool) $row['active']
+            ];
+        }
+    }
+
+    return array_values($committees);
+}
+
+function daluyan_committee_options(): array
+{
+    $statement = daluyan_db()->query(
+        'SELECT committee_key AS `key`, full_title AS name
+         FROM committees
+         ORDER BY full_title, committee_key'
+    );
+    return $statement->fetchAll();
+}
+
+function daluyan_event_scope_predicate(array $user, string $eventAlias = 'e'): array
+{
+    if (($user['role'] ?? '') === 'adviser') {
+        return ['sql' => '1 = 1', 'params' => []];
+    }
+
+    $memberScope = daluyan_scope_predicate($user, 'attendance', 'event_scope_member.user_id', 'event_member_scope');
+    return [
+        'sql' => '(' . $eventAlias . '.created_by = :event_creator_id OR EXISTS (
+            SELECT 1 FROM duty_event_members event_scope_member
+            WHERE event_scope_member.event_id = ' . $eventAlias . '.id AND ' . $memberScope['sql'] . '
+        ))',
+        'params' => ['event_creator_id' => (int) $user['id']] + $memberScope['params']
+    ];
+}
+
+function daluyan_save_duty_event(array $user, ?int $eventId, string $eventName, string $eventDate, string $venue): array
+{
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $eventDate) !== 1
+        || !checkdate((int) substr($eventDate, 5, 2), (int) substr($eventDate, 8, 2), (int) substr($eventDate, 0, 4))) {
+        throw new DomainException('Event date must use YYYY-MM-DD format.');
+    }
+
+    $connection = daluyan_db();
+    $connection->beginTransaction();
+    try {
+        if ($eventId !== null) {
+            $eventScope = daluyan_event_scope_predicate($user);
+            $statement = $connection->prepare(
+                'SELECT e.id FROM duty_events e WHERE e.id = :event_id AND ' . $eventScope['sql'] . ' FOR UPDATE'
+            );
+            $statement->execute(['event_id' => $eventId] + $eventScope['params']);
+            if ($statement->fetchColumn() === false) {
+                throw new DomainException('Event was not found in your attendance access scope.');
+            }
+            $statement = $connection->prepare(
+                'UPDATE duty_events SET event_name = :event_name, event_date = :event_date,
+                        venue = :venue, updated_by = :updated_by
+                 WHERE id = :event_id'
+            );
+            $statement->execute([
+                'event_name' => $eventName,
+                'event_date' => $eventDate,
+                'venue' => $venue,
+                'updated_by' => $user['id'],
+                'event_id' => $eventId
+            ]);
+        } else {
+            $statement = $connection->prepare(
+                'INSERT INTO duty_events (event_name, event_date, venue, created_by, updated_by)
+                 VALUES (:event_name, :event_date, :venue, :created_by, :updated_by)'
+            );
+            $statement->execute([
+                'event_name' => $eventName,
+                'event_date' => $eventDate,
+                'venue' => $venue,
+                'created_by' => $user['id'],
+                'updated_by' => $user['id']
+            ]);
+            $eventId = (int) $connection->lastInsertId();
+        }
+
+        $connection->commit();
+        return ['id' => $eventId, 'name' => $eventName, 'date' => $eventDate, 'venue' => $venue];
+    } catch (PDOException $error) {
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
+        if ($error->getCode() === '23000') {
+            throw new DomainException('An event with this name already exists.');
+        }
+        throw $error;
+    } catch (Throwable $error) {
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
+        throw $error;
+    }
 }
 
 function daluyan_workspace_data(array $user, int $days = 30): array
@@ -278,10 +405,10 @@ function daluyan_json(array $payload, int $status = 200): never
     exit;
 }
 
-function daluyan_read_json_body(): array
+function daluyan_read_json_body(int $maximumBytes = 65536): array
 {
     $length = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
-    if ($length > 65536) {
+    if ($length > $maximumBytes) {
         daluyan_json(['error' => 'Request is too large.'], 413);
     }
     $raw = file_get_contents('php://input');
@@ -319,13 +446,6 @@ function daluyan_required_string(array $body, string $key, int $maxLength = 500)
         daluyan_json(['error' => 'A required field is missing or too long.'], 422);
     }
     return $value;
-}
-
-function daluyan_login_attempt_count(string $key): int
-{
-    $statement = daluyan_db()->prepare('SELECT COUNT(*) FROM login_attempts WHERE attempt_key = :attempt_key AND attempted_at >= UTC_TIMESTAMP() - INTERVAL 15 MINUTE');
-    $statement->execute(['attempt_key' => $key]);
-    return (int) $statement->fetchColumn();
 }
 
 function daluyan_record_login_attempt(string $key): void
@@ -399,6 +519,54 @@ function daluyan_submit_attendance_entry(array $user, array $officer, string $ev
     return ['id' => (int) daluyan_db()->lastInsertId(), 'officerName' => $officer['name'], 'officerEmail' => $officer['email'], 'status' => 'pending'];
 }
 
+function daluyan_apply_approved_attendance_entry(PDO $connection, array $request, int $reviewerId): void
+{
+    $officerStatement = $connection->prepare('SELECT id, name, email FROM users WHERE id = :id AND active = 1');
+    $officerStatement->execute(['id' => $request['officer_id']]);
+    $officer = $officerStatement->fetch();
+    if (!is_array($officer)) {
+        throw new DomainException('The officer account is no longer active.');
+    }
+
+    if ($request['duty_action'] === 'check_out') {
+        $statement = $connection->prepare(
+            "SELECT id, check_in_at FROM attendance_records
+             WHERE officer_id = :officer_id AND status = 'checked_in' AND check_out_at IS NULL
+             ORDER BY check_in_at DESC, id DESC LIMIT 1 FOR UPDATE"
+        );
+        $statement->execute(['officer_id' => $request['officer_id']]);
+        $openEntry = $statement->fetch();
+        if (!is_array($openEntry)) {
+            throw new DomainException('No open check-in was found for this officer when the request was approved.');
+        }
+        $checkOut = new DateTimeImmutable((string) $request['created_at'], new DateTimeZone('UTC'));
+        $checkIn = new DateTimeImmutable((string) $openEntry['check_in_at'], new DateTimeZone('UTC'));
+        if ($checkOut < $checkIn) {
+            throw new DomainException('The check-out request predates the officer\'s open check-in.');
+        }
+        $hours = round(($checkOut->getTimestamp() - $checkIn->getTimestamp()) / 3600, 2);
+        $statement = $connection->prepare(
+            "UPDATE attendance_records SET check_out_at = :check_out, status = 'complete', hours = :hours WHERE id = :id"
+        );
+        $statement->execute(['check_out' => $checkOut->format('Y-m-d H:i:s'), 'hours' => $hours, 'id' => $openEntry['id']]);
+        return;
+    }
+
+    $storedStatus = $request['duty_action'] === 'check_in' ? 'checked_in' : 'on_call';
+    $statement = $connection->prepare(
+        'INSERT INTO attendance_records (officer_id, event_name, venue, status, check_in_at, logged_by)
+         VALUES (:officer_id, :event_name, :venue, :status, :check_in_at, :logged_by)'
+    );
+    $statement->execute([
+        'officer_id' => $request['officer_id'],
+        'event_name' => $request['event_name'],
+        'venue' => $request['venue'],
+        'status' => $storedStatus,
+        'check_in_at' => $request['created_at'],
+        'logged_by' => $reviewerId
+    ]);
+}
+
 function daluyan_review_attendance_entry(array $reviewer, int $requestId, string $decision): array
 {
     $connection = daluyan_db();
@@ -420,49 +588,7 @@ function daluyan_review_attendance_entry(array $reviewer, int $requestId, string
         }
 
         if ($decision === 'approved') {
-            $officerStatement = $connection->prepare('SELECT id, name, email FROM users WHERE id = :id AND active = 1');
-            $officerStatement->execute(['id' => $request['officer_id']]);
-            $officer = $officerStatement->fetch();
-            if (!is_array($officer)) {
-                throw new DomainException('The officer account is no longer active.');
-            }
-
-            if ($request['duty_action'] === 'check_out') {
-                $statement = $connection->prepare(
-                    "SELECT id, check_in_at FROM attendance_records
-                     WHERE officer_id = :officer_id AND status = 'checked_in' AND check_out_at IS NULL
-                     ORDER BY check_in_at DESC, id DESC LIMIT 1 FOR UPDATE"
-                );
-                $statement->execute(['officer_id' => $request['officer_id']]);
-                $openEntry = $statement->fetch();
-                if (!is_array($openEntry)) {
-                    throw new DomainException('No open check-in was found for this officer when the request was approved.');
-                }
-                $checkOut = new DateTimeImmutable((string) $request['created_at'], new DateTimeZone('UTC'));
-                $checkIn = new DateTimeImmutable((string) $openEntry['check_in_at'], new DateTimeZone('UTC'));
-                if ($checkOut < $checkIn) {
-                    throw new DomainException('The check-out request predates the officer\'s open check-in.');
-                }
-                $hours = round(($checkOut->getTimestamp() - $checkIn->getTimestamp()) / 3600, 2);
-                $statement = $connection->prepare(
-                    "UPDATE attendance_records SET check_out_at = :check_out, status = 'complete', hours = :hours WHERE id = :id"
-                );
-                $statement->execute(['check_out' => $checkOut->format('Y-m-d H:i:s'), 'hours' => $hours, 'id' => $openEntry['id']]);
-            } else {
-                $storedStatus = $request['duty_action'] === 'check_in' ? 'checked_in' : 'on_call';
-                $statement = $connection->prepare(
-                    'INSERT INTO attendance_records (officer_id, event_name, venue, status, check_in_at, logged_by)
-                     VALUES (:officer_id, :event_name, :venue, :status, :check_in_at, :logged_by)'
-                );
-                $statement->execute([
-                    'officer_id' => $request['officer_id'],
-                    'event_name' => $request['event_name'],
-                    'venue' => $request['venue'],
-                    'status' => $storedStatus,
-                    'check_in_at' => $request['created_at'],
-                    'logged_by' => $reviewer['id']
-                ]);
-            }
+            daluyan_apply_approved_attendance_entry($connection, $request, (int) $reviewer['id']);
         }
 
         $statement = $connection->prepare(
@@ -491,23 +617,273 @@ function daluyan_create_leave_request(array $user, array $officer, string $commi
     return ['id' => (int) daluyan_db()->lastInsertId(), 'officerEmail' => $officer['email'], 'committee' => $committee, 'startDate' => $startDate, 'endDate' => $endDate, 'status' => 'pending'];
 }
 
-function daluyan_dashboard_stats(int $days, array $user): array
+function daluyan_import_required_text(array $row, string $key, int $rowNumber, int $maxLength): string
+{
+    $value = $row[$key] ?? null;
+    if (!is_string($value) && !is_numeric($value)) {
+        throw new DomainException('Row ' . $rowNumber . ': ' . $key . ' is required.');
+    }
+    $value = trim((string) $value);
+    if ($value === '' || strlen($value) > $maxLength) {
+        throw new DomainException('Row ' . $rowNumber . ': ' . $key . ' is required and must be at most ' . $maxLength . ' characters.');
+    }
+    return $value;
+}
+
+function daluyan_import_status(array $row, string $key, int $rowNumber, array $allowed): string
+{
+    $status = strtolower(daluyan_import_required_text($row, $key, $rowNumber, 20));
+    if (!in_array($status, $allowed, true)) {
+        throw new DomainException('Row ' . $rowNumber . ': ' . $key . ' must be one of ' . implode(', ', $allowed) . '.');
+    }
+    return $status;
+}
+
+function daluyan_import_date(array $row, string $key, int $rowNumber): string
+{
+    $value = daluyan_import_required_text($row, $key, $rowNumber, 10);
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts) !== 1
+        || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+        throw new DomainException('Row ' . $rowNumber . ': ' . $key . ' must use YYYY-MM-DD format.');
+    }
+    return $value;
+}
+
+function daluyan_import_datetime(array $row, string $key, int $rowNumber): string
+{
+    $value = daluyan_import_required_text($row, $key, $rowNumber, 19);
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/', $value, $parts) !== 1
+        || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])
+        || (int) $parts[4] > 23 || (int) $parts[5] > 59 || (int) ($parts[6] ?? 0) > 59) {
+        throw new DomainException('Row ' . $rowNumber . ': ' . $key . ' must use YYYY-MM-DD HH:MM:SS format.');
+    }
+    return preg_replace('/T/', ' ', $value, 1) . (strlen($value) === 16 ? ':00' : '');
+}
+
+function daluyan_import_officer(array $row, string $key, int $rowNumber): array
+{
+    $email = strtolower(daluyan_import_required_text($row, $key, $rowNumber, 254));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !str_ends_with($email, '@g.batstate-u.edu.ph')) {
+        throw new DomainException('Row ' . $rowNumber . ': ' . $key . ' must be a valid university account email.');
+    }
+    $officer = daluyan_find_user_by_email($email);
+    if ($officer === null || empty($officer['active'])) {
+        throw new DomainException('Row ' . $rowNumber . ': the account in ' . $key . ' is not active.');
+    }
+    return $officer;
+}
+
+function daluyan_import_require_committee_scope(array $user, array $officer, string $committee, int $rowNumber): void
+{
+    if (($user['role'] ?? '') === 'adviser') {
+        return;
+    }
+    if (($user['role'] ?? '') !== 'executive'
+        || !daluyan_user_has_assignment($user, $committee)
+        || !daluyan_user_has_assignment($officer, $committee)) {
+        throw new DomainException('Row ' . $rowNumber . ': the officer or committee is outside your import scope.');
+    }
+}
+
+function daluyan_import_mechanism_records(array $user, string $mechanism, array $rows): array
+{
+    if (!in_array($mechanism, ['dtn', 'duty', 'leave'], true) || $rows === [] || count($rows) > 100) {
+        throw new DomainException('Import must contain between 1 and 100 rows for a supported mechanism.');
+    }
+    if (!array_is_list($rows)) {
+        throw new DomainException('Import rows must be a list of worksheet data rows.');
+    }
+
+    $connection = daluyan_db();
+    $connection->beginTransaction();
+    try {
+        $normalizedRows = [];
+        foreach ($rows as $index => $row) {
+            $rowNumber = $index + 2;
+            if (!is_array($row)) {
+                throw new DomainException('Row ' . $rowNumber . ' is not a valid data row.');
+            }
+
+            if ($mechanism === 'dtn') {
+                $subject = daluyan_import_required_text($row, 'subject', $rowNumber, 200);
+                $committee = daluyan_import_required_text($row, 'committee', $rowNumber, 40);
+                $email = strtolower(daluyan_import_required_text($row, 'requesterEmail', $rowNumber, 254));
+                $description = daluyan_import_required_text($row, 'description', $rowNumber, 2000);
+                $status = daluyan_import_status($row, 'status', $rowNumber, ['submitted', 'approved', 'rejected']);
+                if (!in_array($committee, ['CommAIRS', 'CommCREL', 'CommFIMA', 'CommPROL'], true)
+                    || !filter_var($email, FILTER_VALIDATE_EMAIL)
+                    || !str_ends_with($email, '@g.batstate-u.edu.ph')) {
+                    throw new DomainException('Row ' . $rowNumber . ': committee or requesterEmail is invalid.');
+                }
+                $requester = daluyan_find_user_by_email($email);
+                if ($requester === null || empty($requester['active'])) {
+                    throw new DomainException('Row ' . $rowNumber . ': requesterEmail is not an active council account.');
+                }
+                daluyan_import_require_committee_scope($user, $requester, $committee, $rowNumber);
+                $normalizedRows[] = compact('subject', 'committee', 'email', 'description', 'status', 'requester');
+                continue;
+            }
+
+            if ($mechanism === 'duty') {
+                $officer = daluyan_import_officer($row, 'officerEmail', $rowNumber);
+                $event = daluyan_import_required_text($row, 'event', $rowNumber, 200);
+                $venue = daluyan_import_required_text($row, 'venue', $rowNumber, 200);
+                $action = daluyan_import_status($row, 'action', $rowNumber, ['check_in', 'check_out', 'on_call']);
+                $approvalStatus = daluyan_import_status($row, 'approvalStatus', $rowNumber, ['pending', 'approved', 'rejected']);
+                $createdAt = daluyan_import_datetime($row, 'createdAt', $rowNumber);
+                if (($user['role'] ?? '') !== 'adviser'
+                    && (($user['role'] ?? '') !== 'executive'
+                        || array_intersect($user['assignments'] ?? [], $officer['assignments'] ?? []) === [])) {
+                    throw new DomainException('Row ' . $rowNumber . ': officer is outside your import scope.');
+                }
+                $normalizedRows[] = compact('officer', 'event', 'venue', 'action', 'approvalStatus', 'createdAt') + ['rowNumber' => $rowNumber];
+                continue;
+            }
+
+            $officer = daluyan_import_officer($row, 'officerEmail', $rowNumber);
+            $committee = daluyan_import_required_text($row, 'committee', $rowNumber, 40);
+            $startDate = daluyan_import_date($row, 'startDate', $rowNumber);
+            $endDate = daluyan_import_date($row, 'endDate', $rowNumber);
+            $reason = daluyan_import_required_text($row, 'reason', $rowNumber, 2000);
+            $status = daluyan_import_status($row, 'status', $rowNumber, ['pending', 'approved', 'rejected']);
+            if (!in_array($committee, ['CommAIRS', 'CommCREL', 'CommFIMA', 'CommPROL', 'Higher Executives'], true)
+                || $startDate > $endDate) {
+                throw new DomainException('Row ' . $rowNumber . ': committee or leave dates are invalid.');
+            }
+            $committeeKey = $committee === 'Higher Executives' ? 'Executives' : $committee;
+            if (!daluyan_user_has_assignment($officer, $committeeKey)) {
+                throw new DomainException('Row ' . $rowNumber . ': the officer is not assigned to the selected committee.');
+            }
+            daluyan_import_require_committee_scope($user, $officer, $committeeKey, $rowNumber);
+            $normalizedRows[] = compact('officer', 'committeeKey', 'startDate', 'endDate', 'reason', 'status');
+        }
+
+        if ($mechanism === 'dtn') {
+            $year = (int) gmdate('Y');
+            $statement = $connection->prepare('INSERT IGNORE INTO dtn_sequences (sequence_year, next_number) VALUES (:year, 1)');
+            $statement->execute(['year' => $year]);
+            $statement = $connection->prepare('SELECT next_number FROM dtn_sequences WHERE sequence_year = :year FOR UPDATE');
+            $statement->execute(['year' => $year]);
+            $number = (int) $statement->fetchColumn();
+            $statement = $connection->prepare('UPDATE dtn_sequences SET next_number = :next_number WHERE sequence_year = :year');
+            $statement->execute(['next_number' => $number + count($normalizedRows), 'year' => $year]);
+            $statement = $connection->prepare(
+                'INSERT INTO dtn_requests (request_code, subject, committee_key, requester_id, requester_email, description, submitted_by, status)
+                 VALUES (:code, :subject, :committee, :requester_id, :requester_email, :description, :submitted_by, :status)'
+            );
+            foreach ($normalizedRows as $index => $row) {
+                $statement->execute([
+                    'code' => sprintf('SSC-UIM-%d-%04d', $year, $number + $index),
+                    'subject' => $row['subject'],
+                    'committee' => $row['committee'],
+                    'requester_id' => $row['requester']['id'],
+                    'requester_email' => $row['email'],
+                    'description' => $row['description'],
+                    'submitted_by' => $user['id'],
+                    'status' => $row['status']
+                ]);
+            }
+        } elseif ($mechanism === 'duty') {
+            usort($normalizedRows, static function (array $first, array $second): int {
+                $timeOrder = strcmp($first['createdAt'], $second['createdAt']);
+                return $timeOrder !== 0 ? $timeOrder : $first['rowNumber'] <=> $second['rowNumber'];
+            });
+            $statement = $connection->prepare(
+                'INSERT INTO attendance_entry_requests (officer_id, event_name, venue, duty_action, submitted_by, status, reviewed_by, created_at, reviewed_at)
+                 VALUES (:officer_id, :event_name, :venue, :duty_action, :submitted_by, :status, :reviewed_by, :created_at, :reviewed_at)'
+            );
+            foreach ($normalizedRows as $row) {
+                $reviewed = $row['approvalStatus'] !== 'pending';
+                $statement->execute([
+                    'officer_id' => $row['officer']['id'],
+                    'event_name' => $row['event'],
+                    'venue' => $row['venue'],
+                    'duty_action' => $row['action'],
+                    'submitted_by' => $user['id'],
+                    'status' => $row['approvalStatus'],
+                    'reviewed_by' => $reviewed ? $user['id'] : null,
+                    'created_at' => $row['createdAt'],
+                    'reviewed_at' => $reviewed ? gmdate('Y-m-d H:i:s') : null
+                ]);
+                if ($row['approvalStatus'] === 'approved') {
+                    try {
+                        daluyan_apply_approved_attendance_entry($connection, [
+                            'officer_id' => $row['officer']['id'],
+                            'event_name' => $row['event'],
+                            'venue' => $row['venue'],
+                            'duty_action' => $row['action'],
+                            'created_at' => $row['createdAt']
+                        ], (int) $user['id']);
+                    } catch (DomainException $error) {
+                        throw new DomainException('Row ' . $row['rowNumber'] . ': ' . $error->getMessage(), 0, $error);
+                    }
+                }
+            }
+        } else {
+            $statement = $connection->prepare(
+                'INSERT INTO leave_requests (officer_id, committee_key, start_date, end_date, reason, submitted_by, status)
+                 VALUES (:officer_id, :committee, :start_date, :end_date, :reason, :submitted_by, :status)'
+            );
+            foreach ($normalizedRows as $row) {
+                $statement->execute([
+                    'officer_id' => $row['officer']['id'],
+                    'committee' => $row['committeeKey'],
+                    'start_date' => $row['startDate'],
+                    'end_date' => $row['endDate'],
+                    'reason' => $row['reason'],
+                    'submitted_by' => $user['id'],
+                    'status' => $row['status']
+                ]);
+            }
+        }
+
+        $connection->commit();
+        return ['mechanism' => $mechanism, 'imported' => count($normalizedRows)];
+    } catch (Throwable $error) {
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
+        throw $error;
+    }
+}
+
+function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, bool $includeTrackerData = false): array
 {
     $days = max(1, min(365, $days));
     $connection = daluyan_db();
     $since = (new DateTimeImmutable('-' . $days . ' days', new DateTimeZone('UTC')))->format('Y-m-d H:i:s');
     $attendanceScope = daluyan_scope_predicate($user, 'attendance', 'a.officer_id');
+    $attendanceApprovalScope = daluyan_scope_predicate($user, 'attendance', 'r.officer_id');
+    $attendanceEventFilter = '';
+    $attendanceParams = ['since' => $since] + $attendanceScope['params'];
+    $approvalEventFilter = '';
+    $approvalParams = $attendanceApprovalScope['params'];
+    if ($event !== null) {
+        $attendanceEventFilter = ' AND a.event_name = :attendance_event';
+        $attendanceParams['attendance_event'] = $event;
+        $approvalEventFilter = ' AND r.event_name = :approval_event';
+        $approvalParams['approval_event'] = $event;
+    }
     $statement = $connection->prepare(
-        'SELECT COUNT(*) AS entries, COUNT(DISTINCT a.officer_id) AS officers, COALESCE(SUM(a.hours), 0) AS hours
+        "SELECT COUNT(*) AS entries, COUNT(DISTINCT a.officer_id) AS officers,
+                COALESCE(SUM(a.hours), 0) AS hours,
+                COALESCE(SUM(CASE WHEN a.status = 'complete' THEN 1 ELSE 0 END), 0) AS completedEntries,
+                COALESCE(SUM(CASE WHEN a.status = 'checked_in' THEN 1 ELSE 0 END), 0) AS openEntries,
+                COALESCE(SUM(CASE WHEN a.status = 'on_call' THEN 1 ELSE 0 END), 0) AS onCallEntries
          FROM attendance_records a
-         WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql']
+         WHERE a.check_in_at >= :since AND " . $attendanceScope['sql'] . $attendanceEventFilter
     );
-    $statement->execute(['since' => $since] + $attendanceScope['params']);
-    $summary = $statement->fetch() ?: ['entries' => 0, 'officers' => 0, 'hours' => 0];
+    $statement->execute($attendanceParams);
+    $summary = $statement->fetch() ?: [
+        'entries' => 0, 'officers' => 0, 'hours' => 0,
+        'completedEntries' => 0, 'openEntries' => 0, 'onCallEntries' => 0
+    ];
 
     $committees = daluyan_workspace_scope($user, 'attendance')['committees'];
     $committeeFilter = '';
     $committeeParams = [];
+    $committeeEventFilter = '';
+    $committeeQueryParams = ['since' => $since];
     if (daluyan_workspace_scope($user, 'attendance')['type'] !== 'all') {
         $committeePlaceholders = [];
         foreach ($committees as $index => $committee) {
@@ -519,18 +895,51 @@ function daluyan_dashboard_stats(int $days, array $user): array
             ? ' AND 1 = 0'
             : ' AND c.committee_key IN (' . implode(', ', $committeePlaceholders) . ')';
     }
+    $committeeQueryParams += $committeeParams;
+    if ($event !== null) {
+        $committeeEventFilter = ' AND a.event_name = :committee_event';
+        $committeeQueryParams['committee_event'] = $event;
+    }
     $statement = $connection->prepare(
         'SELECT c.committee_key AS committee, COUNT(a.id) AS entries, COUNT(DISTINCT a.officer_id) AS officers, COALESCE(SUM(a.hours), 0) AS hours
          FROM committees c
          LEFT JOIN user_committees uc ON uc.committee_key = c.committee_key
-         LEFT JOIN attendance_records a ON a.officer_id = uc.user_id AND a.check_in_at >= :since
+         LEFT JOIN attendance_records a ON a.officer_id = uc.user_id AND a.check_in_at >= :since' . $committeeEventFilter . '
          WHERE c.committee_key IN (\'Executives\', \'CommAIRS\', \'CommCREL\', \'CommFIMA\', \'CommPROL\')
          ' . $committeeFilter . '
          GROUP BY c.committee_key ORDER BY c.committee_key'
     );
-    $statement->execute(['since' => $since] + $committeeParams);
+    $statement->execute($committeeQueryParams);
     $byCommittee = array_map(static fn(array $row): array => [
         'committee' => (string) $row['committee'],
+        'entries' => (int) $row['entries'],
+        'officers' => (int) $row['officers'],
+        'hours' => round((float) $row['hours'], 2)
+    ], $statement->fetchAll());
+
+    $statement = $connection->prepare(
+        'SELECT DATE(a.check_in_at) AS activityDate, COUNT(*) AS entries, COALESCE(SUM(a.hours), 0) AS hours
+         FROM attendance_records a
+         WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql'] . $attendanceEventFilter . '
+         GROUP BY DATE(a.check_in_at) ORDER BY activityDate ASC'
+    );
+    $statement->execute($attendanceParams);
+    $attendanceByDay = array_map(static fn(array $row): array => [
+        'date' => (string) $row['activityDate'],
+        'entries' => (int) $row['entries'],
+        'hours' => round((float) $row['hours'], 2)
+    ], $statement->fetchAll());
+
+    $statement = $connection->prepare(
+        'SELECT a.event_name AS event, COUNT(*) AS entries, COUNT(DISTINCT a.officer_id) AS officers,
+                COALESCE(SUM(a.hours), 0) AS hours
+         FROM attendance_records a
+         WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql'] . $attendanceEventFilter . '
+         GROUP BY a.event_name ORDER BY hours DESC, entries DESC, event ASC LIMIT 8'
+    );
+    $statement->execute($attendanceParams);
+    $topAttendanceEvents = array_map(static fn(array $row): array => [
+        'event' => (string) $row['event'],
         'entries' => (int) $row['entries'],
         'officers' => (int) $row['officers'],
         'hours' => round((float) $row['hours'], 2)
@@ -540,6 +949,20 @@ function daluyan_dashboard_stats(int $days, array $user): array
     $statement = $connection->prepare("SELECT COUNT(*) FROM leave_requests l WHERE l.status = 'pending' AND " . $leaveScope['sql']);
     $statement->execute($leaveScope['params']);
     $pending = (int) $statement->fetchColumn();
+    $statement = $connection->prepare(
+        'SELECT l.id, u.name, u.email, l.committee_key AS committee, l.start_date AS startDate,
+                l.end_date AS endDate, l.reason, l.status, l.created_at AS createdAt
+         FROM leave_requests l JOIN users u ON u.id = l.officer_id
+         WHERE ' . $leaveScope['sql'] . '
+         ORDER BY l.created_at DESC, l.id DESC LIMIT 100'
+    );
+    $statement->execute($leaveScope['params']);
+    $leaveRequestList = $statement->fetchAll();
+    foreach ($leaveRequestList as &$request) {
+        $request['id'] = (int) $request['id'];
+    }
+    unset($request);
+
     $dtnScope = daluyan_scope_predicate($user, 'dtn', 'd.requester_id');
     $statement = $connection->prepare(
         'SELECT d.id, d.request_code AS code, d.subject, d.committee_key AS committee,
@@ -551,7 +974,119 @@ function daluyan_dashboard_stats(int $days, array $user): array
     $statement->execute($dtnScope['params']);
     $dtnRequests = $statement->fetchAll();
 
-    $attendanceApprovalScope = daluyan_scope_predicate($user, 'attendance', 'r.officer_id');
+    $eventOptions = [];
+    $attendanceRecordList = [];
+    $eventList = [];
+    if ($includeTrackerData) {
+        $eventOptionSet = [];
+        $managedEventScope = daluyan_event_scope_predicate($user);
+        $eventOptionQueries = [
+            ['SELECT DISTINCT a.event_name AS event FROM attendance_records a WHERE ' . $attendanceScope['sql'], $attendanceScope['params']],
+            ["SELECT DISTINCT r.event_name AS event FROM attendance_entry_requests r WHERE r.status = 'pending' AND " . $attendanceApprovalScope['sql'], $attendanceApprovalScope['params']],
+            ['SELECT e.event_name AS event FROM duty_events e WHERE ' . $managedEventScope['sql'], $managedEventScope['params']]
+        ];
+        foreach ($eventOptionQueries as [$query, $params]) {
+            $statement = $connection->prepare($query);
+            $statement->execute($params);
+            foreach ($statement->fetchAll() as $row) {
+                $eventName = (string) $row['event'];
+                if ($eventName !== '') {
+                    $eventOptionSet[$eventName] = true;
+                }
+            }
+        }
+        $eventOptions = array_keys($eventOptionSet);
+        sort($eventOptions, SORT_NATURAL | SORT_FLAG_CASE);
+
+        $statement = $connection->prepare(
+            'SELECT a.id, u.name, u.email, u.position,
+                    COALESCE(c.full_title, uc.committee_key, \'\') AS committee,
+                    a.event_name AS event, a.venue, a.status, a.check_in_at AS checkIn,
+                    a.check_out_at AS checkOut, a.hours
+             FROM attendance_records a
+             JOIN users u ON u.id = a.officer_id
+             LEFT JOIN user_committees uc ON uc.user_id = u.id AND uc.is_primary = 1
+             LEFT JOIN committees c ON c.committee_key = uc.committee_key
+             WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql'] . $attendanceEventFilter . '
+             ORDER BY a.check_in_at DESC, a.id DESC LIMIT 100'
+        );
+        $statement->execute($attendanceParams);
+        $attendanceRecordList = $statement->fetchAll();
+        foreach ($attendanceRecordList as &$record) {
+            $record['id'] = (int) $record['id'];
+            $record['hours'] = (float) $record['hours'];
+        }
+        unset($record);
+
+        $assignedCountScope = daluyan_scope_predicate($user, 'attendance', 'assigned_count_user.id', 'assigned_count_scope');
+        $eventAttendanceScope = daluyan_scope_predicate($user, 'attendance', 'event_attendance.officer_id', 'event_attendance_scope');
+        $eventActivityScope = daluyan_scope_predicate($user, 'attendance', 'event_activity.officer_id', 'event_activity_scope');
+        $eventListParams = $managedEventScope['params']
+            + $assignedCountScope['params']
+            + $eventAttendanceScope['params']
+            + $eventActivityScope['params'];
+        $statement = $connection->prepare(
+            'SELECT e.id, e.event_name AS name, e.event_date AS eventDate, e.venue,
+                    (SELECT COUNT(*) FROM duty_event_members assigned_count
+                     JOIN users assigned_count_user ON assigned_count_user.id = assigned_count.user_id AND assigned_count_user.active = 1
+                     WHERE assigned_count.event_id = e.id AND ' . $assignedCountScope['sql'] . ') AS assigned,
+                    (SELECT COUNT(DISTINCT event_attendance.officer_id) FROM attendance_records event_attendance
+                     WHERE event_attendance.event_name = e.event_name AND event_attendance.venue = e.venue
+                       AND DATE(DATE_ADD(event_attendance.check_in_at, INTERVAL 8 HOUR)) = e.event_date
+                       AND event_attendance.status IN (\'checked_in\', \'complete\')
+                       AND ' . $eventAttendanceScope['sql'] . ') AS presentLate,
+                    (SELECT MAX(event_activity.check_in_at) FROM attendance_records event_activity
+                     WHERE event_activity.event_name = e.event_name AND event_activity.venue = e.venue
+                       AND DATE(DATE_ADD(event_activity.check_in_at, INTERVAL 8 HOUR)) = e.event_date
+                       AND ' . $eventActivityScope['sql'] . ') AS lastActivity
+             FROM duty_events e
+             WHERE ' . $managedEventScope['sql'] . '
+             ORDER BY e.event_date DESC, e.event_name ASC LIMIT 100'
+        );
+        $statement->execute($eventListParams);
+        $eventList = $statement->fetchAll();
+        $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
+        foreach ($eventList as &$eventRecord) {
+            $eventRecord['id'] = (int) $eventRecord['id'];
+            $eventRecord['assigned'] = (int) $eventRecord['assigned'];
+            $eventRecord['presentLate'] = (int) $eventRecord['presentLate'];
+            $eventRecord['isActive'] = (string) $eventRecord['eventDate'] === $today;
+            $eventRecord['managed'] = true;
+        }
+        unset($eventRecord);
+
+        $legacyAttendanceScope = daluyan_scope_predicate($user, 'attendance', 'a.officer_id', 'legacy_event_scope');
+        $statement = $connection->prepare(
+            'SELECT a.event_name AS name, DATE(DATE_ADD(a.check_in_at, INTERVAL 8 HOUR)) AS eventDate, a.venue,
+                    COUNT(DISTINCT CASE WHEN a.status IN (\'checked_in\', \'complete\') THEN a.officer_id END) AS presentLate,
+                    MAX(a.check_in_at) AS lastActivity
+             FROM attendance_records a
+             WHERE ' . $legacyAttendanceScope['sql'] . '
+               AND NOT EXISTS (
+                   SELECT 1 FROM duty_events existing_event
+                   WHERE existing_event.event_name = a.event_name
+                     AND existing_event.event_date = DATE(DATE_ADD(a.check_in_at, INTERVAL 8 HOUR))
+                     AND existing_event.venue = a.venue
+               )
+             GROUP BY a.event_name, DATE(DATE_ADD(a.check_in_at, INTERVAL 8 HOUR)), a.venue
+             ORDER BY eventDate DESC, name ASC LIMIT 100'
+        );
+        $statement->execute($legacyAttendanceScope['params']);
+        foreach ($statement->fetchAll() as $legacyEvent) {
+            $legacyEvent['id'] = null;
+            $legacyEvent['assigned'] = 0;
+            $legacyEvent['presentLate'] = (int) $legacyEvent['presentLate'];
+            $legacyEvent['isActive'] = (string) $legacyEvent['eventDate'] === $today;
+            $legacyEvent['managed'] = false;
+            $eventList[] = $legacyEvent;
+        }
+        usort($eventList, static function (array $first, array $second): int {
+            $dateOrder = strcmp((string) $second['eventDate'], (string) $first['eventDate']);
+            return $dateOrder !== 0 ? $dateOrder : strcasecmp((string) $first['name'], (string) $second['name']);
+        });
+        $eventList = array_slice($eventList, 0, 100);
+    }
+
     $statement = $connection->prepare(
         "SELECT r.id, u.name, u.email, r.event_name AS event, r.venue, r.duty_action AS dutyAction,
                 r.created_at AS createdAt, COALESCE(c.full_title, uc.committee_key, '') AS committee
@@ -559,10 +1094,10 @@ function daluyan_dashboard_stats(int $days, array $user): array
          JOIN users u ON u.id = r.officer_id
          LEFT JOIN user_committees uc ON uc.user_id = u.id AND uc.is_primary = 1
          LEFT JOIN committees c ON c.committee_key = uc.committee_key
-         WHERE r.status = 'pending' AND " . $attendanceApprovalScope['sql'] . "
+         WHERE r.status = 'pending' AND " . $attendanceApprovalScope['sql'] . $approvalEventFilter . "
          ORDER BY r.created_at ASC, r.id ASC LIMIT 100"
     );
-    $statement->execute($attendanceApprovalScope['params']);
+    $statement->execute($approvalParams);
     $attendanceApprovals = $statement->fetchAll();
     foreach ($attendanceApprovals as &$request) {
         $request['id'] = (int) $request['id'];
@@ -610,7 +1145,20 @@ function daluyan_dashboard_stats(int $days, array $user): array
         'dutyHours' => round((float) $summary['hours'], 2), 'pendingLeaves' => $pending,
         'dtnRequests' => (int) $statement->fetchColumn(),
         'dtnRequestList' => $dtnRequests, 'attendanceApprovals' => $attendanceApprovals,
-        'byCommittee' => $byCommittee, 'recentActivity' => array_slice($activity, 0, 20)
+        'committeeOptions' => daluyan_committee_options(),
+        'eventOptions' => $eventOptions,
+        'attendanceRecordList' => $attendanceRecordList,
+        'eventList' => $eventList,
+        'leaveRequestList' => $leaveRequestList,
+        'byCommittee' => $byCommittee,
+        'attendanceReport' => [
+            'completedEntries' => (int) $summary['completedEntries'],
+            'openEntries' => (int) $summary['openEntries'],
+            'onCallEntries' => (int) $summary['onCallEntries'],
+            'byDay' => $attendanceByDay,
+            'topEvents' => $topAttendanceEvents
+        ],
+        'recentActivity' => array_slice($activity, 0, 100)
     ];
 }
 

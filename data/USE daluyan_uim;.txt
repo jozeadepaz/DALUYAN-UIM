@@ -1,0 +1,31 @@
+USE daluyan_uim;
+
+-- 1. Insert all Users with Role Assignments
+INSERT INTO users (
+  seed_key, name, email, role_key, position, directory_category, tag_color, icon, directory_visible, password_hash, active
+) VALUES
+  -- Adviser
+  ('adv_bentir', 'Dr. Dyemnah Inasiah P. Bentir', 'dyemnahinasiah.bentir@g.batstate-u.edu.ph', 'adviser', 'Adviser', 'Adviser', 'brandAmber', 'fa-user-tie', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+
+  -- Higher Executives
+  ('exec_villacrusis', 'JC Zylene Castillo Villacrusis', '24-71097@g.batstate-u.edu.ph', 'executive', 'President', 'Executives', 'brandCyan', 'fa-crown', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1), ('exec_derain', 'Mark Regan Carandang Derain', '23-70259@g.batstate-u.edu.ph', 'executive', 'Vice President for Internal Affairs', 'Executives', 'brandCyan', 'fa-crown', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+  ('exec_villafranca', 'Saverah Jhoy H. Villafranca', '23-74736@g.batstate-u.edu.ph', 'executive', 'Vice President for External Affairs', 'Executives', 'brandCyan', 'fa-crown', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+
+  -- Shared Facilitating Officers (CommFIMA & CommCREL)
+  ('off_balondo', 'Lance Josef Carumba Balondo', '24-73629@g.batstate-u.edu.ph', 'officer', 'Finance Officer', 'CommFIMA', 'brandOrange', 'fa-chart-pie', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+  ('off_salanguit_j', 'Juliana Marie Cabasis Salanguit', '25-70913@g.batstate-u.edu.ph', 'officer', 'Deputy Finance Officer', 'CommFIMA', 'brandOrange', 'fa-chart-pie', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1), ('off_ferrer', 'Carla Jane Ramos Ferrer', '24-74935@g.batstate-u.edu.ph', 'officer', 'Auditor', 'CommFIMA', 'brandOrange', 'fa-chart-pie', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+
+  -- CommCREL Officers & Members
+  ('crel_detorres', 'Kristine Panaligan De Torres', '23-74163@g.batstate-u.edu.ph', 'officer', 'CommCREL Head', 'CommCREL', 'brandTeal', 'fa-handshake', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+  ('crel_rivera', 'Mica Grace L. Rivera', '24-70272@g.batstate-u.edu.ph', 'officer', 'CommCREL Member', 'CommCREL', 'brandTeal', 'fa-user', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1), ('crel_collarin', 'Alyssa Marie Barrera Collarin', '24-71936@g.batstate-u.edu.ph', 'officer', 'CommCREL Member', 'CommCREL', 'brandTeal', 'fa-user', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+  ('crel_arada', 'Ma. Katrina Angeline Bautista Arada', '24-77395@g.batstate-u.edu.ph', 'officer', 'CommCREL Member', 'CommCREL', 'brandTeal', 'fa-user', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+
+  -- CommAIRS Facilitating Officers, Head & Members
+  ('airs_pepino', 'Carl Steven Tengco Pepino', '24-79599@g.batstate-u.edu.ph', 'officer', 'Secretary General', 'CommAIRS', 'brandCyan', 'fa-folder-tree', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1), ('airs_binauhan', 'Lhenjamin Pangindian Binauhan', '25-79132@g.batstate-u.edu.ph', 'officer', 'Deputy Secretary General', 'CommAIRS', 'brandCyan', 'fa-folder-tree', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+  ('airs_magno', 'Matt Jezrel Pabiran Magno', '25-70745@g.batstate-u.edu.ph', 'officer', 'CommAIRS Head', 'CommAIRS', 'brandCyan', 'fa-folder-tree', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1), ('airs_salanguit_c', 'Cyrene Mae Cabasis Salanguit', '23-77983@g.batstate-u.edu.ph', 'officer', 'CommAIRS Member', 'CommAIRS', 'brandCyan', 'fa-user', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+  ('airs_tams', 'Mira Kristen Mendoza Tams', '25-76881@g.batstate-u.edu.ph', 'officer', 'CommAIRS Member', 'CommAIRS', 'brandCyan', 'fa-user', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1), ('airs_locion', 'Ara Kyla Masongsong Locion', '25-79279@g.batstate-u.edu.ph', 'officer', 'CommAIRS Member', 'CommAIRS', 'brandCyan', 'fa-user', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+
+  -- CommFIMA Head, Co-Head & Members
+  ('fima_delossantos', 'Aleah Kyle Gomez Delos Santos', '24-76154@g.batstate-u.edu.ph', 'officer', 'CommFIMA Head', 'CommFIMA', 'brandOrange', 'fa-chart-pie', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+  ('fima_esteron', 'Julie Anne Gumela Esteron', '24-73957@g.batstate-u.edu.ph', 'officer', 'CommFIMA Co-Head', 'CommFIMA', 'brandOrange', 'fa-chart-pie', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1), ('fima_deroxas', 'Ann Marielle Cabingan De Roxas', '23-78402@g.batstate-u.edu.ph', 'officer', 'CommFIMA Member', 'CommFIMA', 'brandOrange', 'fa-user', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),
+  ('fima_panoy', 'Dame Andrei Garcia Panoy', '23-79590@g.batstate-u.edu.ph', 'officer', 'CommFIMA Member', 'CommFIMA', 'brandOrange', 'fa-user', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1), ('fima_pagcaliwagan', 'Zeth Ramzy Anchorez Pagcaliwagan', '23-78913@g.batstate-u.edu.ph', 'officer', 'CommFIMA Member', 'CommFIMA', 'brandOrange', 'fa-user', 1, '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeFXd37.jM67D9TfA4h.h2e04rF5PkW76', 1),

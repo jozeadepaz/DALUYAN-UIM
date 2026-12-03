@@ -48,7 +48,7 @@
 <body class="min-h-screen antialiased">
   <main class="login-backdrop min-h-screen flex flex-col">
     <header class="px-5 sm:px-8 py-5">
-      <a href="DALUYAN-UIM.html" class="portal-brand" aria-label="Return to DALUYAN portal">
+      <a href="DALUYAN-UIM.php" class="portal-brand" aria-label="Return to DALUYAN portal">
         <span class="portal-brand-mark" aria-hidden="true">
           <span><i class="fa-solid fa-shield-halved"></i></span>
         </span>
@@ -115,7 +115,7 @@
           </form>
 
           <div class="mt-8 pt-5 border-t border-white/10 flex items-center justify-between gap-4 text-xs">
-            <a href="DALUYAN-UIM.html" class="text-slate-400 hover:text-brandCyan transition-colors"><i class="fa-solid fa-arrow-left mr-2" aria-hidden="true"></i>DALUYAN</a>
+            <a href="DALUYAN-UIM.php" class="text-slate-400 hover:text-brandCyan transition-colors"><i class="fa-solid fa-arrow-left mr-2" aria-hidden="true"></i>DALUYAN</a>
             <span class="text-slate-600">Secure SSC-UIM access</span>
           </div>
         </div>
@@ -133,8 +133,8 @@
     let csrfToken = '';
 
     function postLoginDestination(user) {
-      if (user?.role === 'executive') {
-        return 'executive-dashboard.html';
+      if (user?.role === 'executive' || user?.role === 'adviser') {
+        return 'executive-dashboard.php';
       }
       if (new URLSearchParams(window.location.search).get('next') === 'council-services.php') {
         return 'council-services.php';

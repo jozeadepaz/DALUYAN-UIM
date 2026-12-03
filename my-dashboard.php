@@ -12,8 +12,8 @@ if ($currentUser === null) {
     header('Location: login.html', true, 302);
     exit;
 }
-if ($currentUser['role'] === 'executive') {
-    header('Location: executive-dashboard.html', true, 302);
+if (in_array($currentUser['role'], ['adviser', 'executive'], true)) {
+    header('Location: executive-dashboard.php', true, 302);
     exit;
 }
 
@@ -71,6 +71,7 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
     .user-name { max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .65rem .95rem; border: 1px solid rgba(255,255,255,.18); border-radius: .8rem; background: rgba(255,255,255,.07); color: #e2e8f0; font-size: .7rem; font-weight: 600; backdrop-filter: blur(12px); transition: transform .2s ease, border-color .2s ease, background-color .2s ease, box-shadow .2s ease; }
     .button:hover { transform: translateY(-2px); border-color: rgba(85,207,245,.55); background: rgba(255,255,255,.12); box-shadow: 0 0 20px rgba(85,207,245,.15); }
+    .button:disabled, .field:disabled { opacity: .5; cursor: not-allowed; }
     main { position: relative; padding: clamp(2.4rem, 6vw, 4.2rem) 0; }
     .stack { display: grid; gap: clamp(1.1rem, 2.4vw, 1.7rem); }
     .hero { display: flex; align-items: end; justify-content: space-between; gap: 1.4rem; flex-wrap: wrap; padding-bottom: 1.3rem; }
@@ -121,7 +122,6 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
     .submit-warm { border: 1px solid transparent; background: linear-gradient(135deg,var(--orange),var(--amber)); color: #111827; }
     .submit:hover, .submit-warm:hover { filter: brightness(1.08); }
     .notice { min-height: 1rem; margin: 0; color: #a7f3d0; font-size: .65rem; }
-    .page-status { min-height: 1.2rem; margin: 0; color: #fca5a5; }
     .adviser-link { margin: 1.1rem 1.2rem; }
     footer { padding: 0 0 1.5rem; color: var(--muted-dim); font-size: .58rem; letter-spacing: .06em; text-align: center; }
     @media (max-width: 620px) {
@@ -138,22 +138,49 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
   </style>
 </head>
 <body>
-  <div class="dashboard-surface">
+  <div class="dashboard-app dashboard-surface">
   <div class="ambient" aria-hidden="true"><span></span><span></span><span></span></div>
-  <header class="header">
-    <nav class="wrap nav">
-      <a href="DALUYAN-UIM.html" class="portal-brand" aria-label="DALUYAN home">
+  <div class="dashboard-topline">
+    <span><i class="fa-solid fa-graduation-cap mr-2"></i><strong class="text-white">Batangas State University</strong> · ARASOF-Nasugbu Campus</span>
+    <span><i class="fa-solid fa-shield-halved mr-2"></i>Member workspace</span>
+  </div>
+  <div class="dashboard-layout">
+    <aside id="dashboard-sidebar" class="dashboard-sidebar" aria-label="Member dashboard navigation">
+      <a href="#overview" class="portal-brand dashboard-sidebar-brand" aria-label="My dashboard overview">
         <span class="portal-brand-mark" aria-hidden="true"><span><i class="fa-solid fa-shield-halved"></i></span></span>
         <span><span class="portal-brand-name">DALUYAN</span><span class="portal-brand-sub">SSC-UIM</span></span>
       </a>
-      <div class="user-tools">
-        <span id="user-name" class="user-name">Loading account...</span>
-        <button id="sign-out" class="button" type="button"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Log out</button>
+      <p class="dashboard-sidebar-label">Workspace</p>
+      <nav class="dashboard-sidebar-nav">
+        <a class="dashboard-sidebar-link" href="#overview" aria-current="page"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i>Dashboard</a>
+        <a class="dashboard-sidebar-link" href="#attendance-overview"><i class="fa-solid fa-user-clock" aria-hidden="true"></i>Attendance</a>
+        <a class="dashboard-sidebar-link" href="#dtn-requests"><i class="fa-solid fa-hashtag" aria-hidden="true"></i>DTN requests</a>
+        <a id="leave-nav-link" class="dashboard-sidebar-link" href="#leave-section" hidden><i class="fa-solid fa-file-signature" aria-hidden="true"></i>Leave of absence</a>
+      </nav>
+      <p class="dashboard-sidebar-label mt-8">System</p>
+      <nav class="dashboard-sidebar-nav">
+        <a class="dashboard-sidebar-link" href="mechanism-tools.html"><i class="fa-solid fa-sitemap" aria-hidden="true"></i>Mechanism tools</a>
+      </nav>
+      <div class="dashboard-sidebar-help">
+        <strong><i class="fa-solid fa-circle-info mr-2" aria-hidden="true"></i>Your workspace</strong>
+        <p>Records shown here follow your assigned role and committee access.</p>
       </div>
-    </nav>
-  </header>
-  <main class="wrap stack">
-    <section class="hero">
+      <p class="dashboard-sidebar-foot">Council operations · Member view</p>
+    </aside>
+    <button id="dashboard-overlay" class="dashboard-overlay" type="button" aria-label="Close navigation" hidden></button>
+    <div class="dashboard-workspace">
+      <header class="dashboard-header">
+        <div class="flex min-w-0 items-center gap-3">
+          <button id="dashboard-menu" class="dashboard-mobile-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="dashboard-sidebar"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+          <div class="min-w-0"><p class="dashboard-header-copy">Student Council Operations</p><p class="dashboard-header-title">Overview / My dashboard</p></div>
+        </div>
+        <div class="user-tools">
+          <span id="user-name" class="user-name">Loading account...</span>
+          <button id="sign-out" class="button" type="button"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Log out</button>
+        </div>
+      </header>
+  <main class="dashboard-content stack">
+    <section id="overview" class="hero">
       <div>
         <span id="role-scope" class="scope"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Loading access scope</span>
         <h1>My <span class="grad-brand">dashboard</span></h1>
@@ -167,6 +194,7 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
         </select>
       </label>
     </section>
+    <div id="dashboard-status" class="hidden rounded-xl border border-rose-400/20 bg-rose-400/5 px-4 py-3 text-xs leading-relaxed text-rose-200" role="alert" aria-live="assertive"></div>
 
     <section class="stats" aria-label="Attendance summary">
       <article class="stat"><span class="stat-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span><div><div class="stat-label">Attendance entries</div><div id="attendance-count" class="stat-value">--</div></div></article>
@@ -174,18 +202,18 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
       <article class="stat"><span class="stat-icon"><i class="fa-solid fa-hashtag" aria-hidden="true"></i></span><div><div class="stat-label">DTN requests in view</div><div id="dtn-count" class="stat-value">--</div></div></article>
     </section>
 
-    <section class="panel">
+    <section id="attendance-overview" class="panel scroll-mt-24">
       <div class="panel-head"><span class="panel-icon"><i class="fa-solid fa-user-clock" aria-hidden="true"></i></span><div><h2>Attendance overview & report</h2><p>Latest attendance records in your access scope.</p></div></div>
       <div id="attendance-table" class="table-wrap"><p class="empty"><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> Loading attendance...</p></div>
     </section>
 
-    <section class="panel">
+    <section id="dtn-requests" class="panel scroll-mt-24">
       <div class="panel-head"><span class="panel-icon"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span><div><h2>DTN requests</h2><p>Requests in your access scope.</p></div></div>
       <div id="dtn-table" class="table-wrap"><p class="empty"><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> Loading requests...</p></div>
     </section>
 
     <section id="leave-section" class="panel" hidden>
-      <div class="panel-head"><span class="panel-icon"><i class="fa-solid fa-file-signature" aria-hidden="true"></i></span><div><h2>Leave of absence requests</h2><p>Leave requests in your access scope.</p></div></div>
+      <div class="panel-head flex flex-wrap items-center justify-between gap-3"><div class="flex items-center gap-3"><span class="panel-icon"><i class="fa-solid fa-file-signature" aria-hidden="true"></i></span><div><h2>Leave of absence requests</h2><p>Leave requests in your access scope.</p></div></div><a href="mechanism-tools.html?tool=leave" class="button submit-warm"><i class="fa-solid fa-plus" aria-hidden="true"></i> File Leave Request</a></div>
       <div id="leave-table" class="table-wrap"><p class="empty"><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> Loading leave requests...</p></div>
     </section>
 
@@ -218,14 +246,32 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
       <div class="panel-body"><a class="button submit" href="mechanism-tools.html"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Open all mechanism tools</a></div>
     </section>
 
-    <p id="page-status" class="muted page-status" role="status" aria-live="polite"></p>
   </main>
-  <footer class="wrap">Supreme Student Council · ARASOF-Nasugbu · Unified Internal Mechanism</footer>
+  <footer class="dashboard-content">Supreme Student Council · ARASOF-Nasugbu · Unified Internal Mechanism</footer>
+    </div>
+  </div>
   </div>
   <script>
     const csrfToken = <?= json_encode((string) $_SESSION['csrf'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     const currentUser = <?= json_encode(daluyan_current_user(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     const reportPeriod = document.getElementById('report-period');
+    const dashboardSidebar = document.getElementById('dashboard-sidebar');
+    const dashboardMenu = document.getElementById('dashboard-menu');
+    const dashboardOverlay = document.getElementById('dashboard-overlay');
+
+    function setDashboardNavigationOpen(isOpen) {
+      dashboardSidebar.classList.toggle('is-open', isOpen);
+      dashboardOverlay.hidden = !isOpen;
+      dashboardMenu.setAttribute('aria-expanded', String(isOpen));
+    }
+
+    dashboardMenu.addEventListener('click', () => {
+      setDashboardNavigationOpen(!dashboardSidebar.classList.contains('is-open'));
+    });
+    dashboardOverlay.addEventListener('click', () => setDashboardNavigationOpen(false));
+    dashboardSidebar.querySelectorAll('a[href^="#"]').forEach(link => {
+      link.addEventListener('click', () => setDashboardNavigationOpen(false));
+    });
 
     function escapeHtml(value) {
       return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -238,12 +284,24 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
     }
 
     async function request(action, options = {}, query = '') {
+      if (window.location.protocol === 'file:') {
+        throw new Error('Open DALUYAN through its PHP server to load dashboard data; file-based previews cannot access the API.');
+      }
       const response = await fetch(`api.php?action=${encodeURIComponent(action)}${query}`, {
         credentials: 'same-origin',
         ...options,
         headers: { ...(options.headers || {}), ...(options.method === 'POST' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken } : {}) }
       });
-      const data = await response.json();
+      const contentType = response.headers.get('Content-Type') || '';
+      if (!contentType.toLowerCase().includes('application/json')) {
+        throw new Error('The dashboard service returned an unexpected response. Open DALUYAN through its PHP server.');
+      }
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        throw new Error('The dashboard service returned invalid JSON.');
+      }
       if (response.status === 401) {
         window.location.replace('login.html');
         throw new Error('Your session has ended. Log in again.');
@@ -289,6 +347,7 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
 
       const canViewLeave = currentUser.role === 'adviser' || workspace.scope.canManageCommAirs;
       document.getElementById('leave-section').hidden = !canViewLeave;
+      document.getElementById('leave-nav-link').hidden = !canViewLeave;
       document.getElementById('adviser-tools').hidden = currentUser.role !== 'adviser';
       if (canViewLeave) {
         renderTable(document.getElementById('leave-table'),
@@ -300,19 +359,34 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
       const canManageCommAirs = workspace.scope.canManageCommAirs;
       document.getElementById('comm-airs-tools').hidden = !canManageCommAirs;
       if (canManageCommAirs) {
+        const officers = workspace.commAirsMembers;
         for (const select of document.querySelectorAll('#duty-form select[name="officerEmail"], #leave-form select[name="email"]')) {
-          select.innerHTML = workspace.commAirsMembers.map(member => `<option value="${escapeHtml(member.email)}">${escapeHtml(member.name)} — ${escapeHtml(member.position)}</option>`).join('');
+          const noOfficers = officers.length === 0;
+          const placeholder = noOfficers ? 'No active CommAIRS officers available' : 'Select a CommAIRS officer';
+          select.innerHTML = `<option value="">${placeholder}</option>${officers.map(member => `<option value="${escapeHtml(member.email)}">${escapeHtml(member.name)} — ${escapeHtml(member.position)}</option>`).join('')}`;
+          select.disabled = noOfficers;
+          select.closest('form').querySelector('button[type="submit"]').disabled = noOfficers;
         }
       }
     }
 
     async function loadWorkspace() {
-      document.getElementById('page-status').textContent = '';
+      const dashboardStatus = document.getElementById('dashboard-status');
+      dashboardStatus.textContent = '';
+      dashboardStatus.classList.add('hidden');
       try {
         const { workspace } = await request('workspace', {}, `&days=${Number(reportPeriod.value)}`);
         renderWorkspace(workspace);
       } catch (error) {
-        document.getElementById('page-status').textContent = error.message || 'Unable to load your dashboard.';
+        const message = error.message || 'Unable to load your dashboard.';
+        dashboardStatus.textContent = message;
+        dashboardStatus.classList.remove('hidden');
+        for (const id of ['attendance-count', 'attendance-hours', 'dtn-count']) {
+          document.getElementById(id).textContent = '—';
+        }
+        for (const id of ['attendance-table', 'dtn-table', 'leave-table']) {
+          document.getElementById(id).innerHTML = `<p class="empty">${escapeHtml(message)}</p>`;
+        }
       }
     }
 
@@ -356,7 +430,9 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
         await request('logout', { method: 'POST' });
         window.location.replace('login.html');
       } catch (error) {
-        document.getElementById('page-status').textContent = error.message || 'Unable to log out.';
+        const dashboardStatus = document.getElementById('dashboard-status');
+        dashboardStatus.textContent = error.message || 'Unable to log out.';
+        dashboardStatus.classList.remove('hidden');
       }
     });
 

@@ -1,3 +1,14 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'database.php';
+daluyan_session_start();
+
+if (daluyan_current_user() !== null) {
+    header('Location: my-dashboard.php', true, 302);
+    exit;
+}
+?>
 <!DOCTYPE html>
 <html lang="en" class="dark scroll-smooth">
 <head>

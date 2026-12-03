@@ -8,7 +8,7 @@
 
 ## Database and local setup
 
-Import [schema.sql](schema.sql) using phpMyAdmin or the MySQL CLI. It creates the database, tables, committees, roles, and permissions. If the database already exists, remove the `CREATE DATABASE` and `USE` statements before importing. Re-import the updated schema on an existing installation to create the attendance approval queue and grant its permissions. Ensure the PHP configuration used by the web server enables `pdo_mysql`.
+Import [schema.sql](schema.sql) using phpMyAdmin or the MySQL CLI. It creates the database, tables, committees, roles, and permissions. If the database already exists, remove the `CREATE DATABASE` and `USE` statements before importing. Re-import the updated schema on an existing installation to create the attendance approval queue, event schedule, assignment and activity-log tables, and update event-management permissions. The schedule table (`duty_events`) remains separate from individual activity records (`duty_event_logs`). Ensure the PHP configuration used by the web server enables `pdo_mysql`.
 
 Create a dedicated database user with a unique password:
 
@@ -22,7 +22,7 @@ Set the connection values in the server environment, not in source files:
 ```powershell
 $env:DALUYAN_DSN = 'mysql:host=127.0.0.1;dbname=daluyan_uim;charset=utf8mb4'
 $env:DALUYAN_DB_USER = 'daluyan_app'
-$env:DALUYAN_DB_PASSWORD="your_secure_password_here"
+$env:DALUYAN_DB_PASSWORD = '<set-a-unique-strong-password>'
 php seed-database.php
 php -S 127.0.0.1:8000 router.php
 ```
@@ -46,14 +46,14 @@ Remove-Item Env:DALUYAN_USER_PASSWORD
 
 Passwords must be 12–72 bytes. Use `manage-user.php reset-password <email>` to reset an account, `manage-user.php add <email> <name> <adviser|executive>` to add an adviser or executive, or `manage-user.php add <email> <name> officer <committee>` to add an officer (`CommAIRS`, `CommCREL`, `CommFIMA`, `CommPROL`, or `Executives`). Use `manage-user.php disable <email>` to revoke access. Provisioning is CLI-only; password reset email and an admin UI are not available.
 
-After login, users land on `my-dashboard.php`:
+After login, members land on `my-dashboard.php`; advisers and executives land on `executive-dashboard.php`. The executive dashboard provides a concise overview and separate pages for DTN requests, attendance, committee rosters, event scheduling, attendance reports and CSV export, pending attendance approvals, leave of absence, recent records, and mechanism tools. Committee rosters show all directory-visible members, including inactive accounts, to advisers and executives; other dashboard records remain subject to the signed-in user's access scope. Events can be created or edited with a date and venue; existing event assignments are retained, and an event is marked active on its scheduled date. Attendance totals reflect checked-in and completed records:
 
 - Members see their own attendance and DTN requests.
 - Heads, co-heads, and executives see records for their assigned committee(s).
 - The adviser sees all records.
 - CommAIRS accounts can review all DTN requests and CommAIRS duty/leave records, and submit duty or leave requests for active CommAIRS members, including facilitating officers. Duty entries remain pending until an adviser or executive approves them from the executive dashboard; rejected entries are not added to attendance records.
 
-These scopes are enforced by the API. Members submit only their own records; on-behalf actions are limited to the assigned committees. Login uses university-email validation, PHP sessions, and CSRF protection. Failed attempts are recorded, but login throttling is disabled. Council services and the dashboard require an active signed-in account; the landing page and directory are public.
+These scopes are enforced by the API. Members submit only their own records; on-behalf actions are limited to the assigned committees. Login uses university-email validation, PHP sessions, and CSRF protection. Failed attempts are recorded, but login throttling is disabled. Council services and the dashboard require an active signed-in account; the landing page and directory are public to logged-out visitors, while signed-in users are redirected from the landing page to their dashboard.
 
 ## Deployment
 

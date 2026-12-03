@@ -33,7 +33,25 @@ try {
         if ($action === 'dashboard') {
             $user = daluyan_require_permission('reports.view_all');
             $days = filter_var($_GET['days'] ?? 7, FILTER_VALIDATE_INT);
-            daluyan_json(['stats' => daluyan_dashboard_stats(is_int($days) ? $days : 7, $user)]);
+            $event = $_GET['event'] ?? '';
+            if (!is_string($event)) {
+                daluyan_json(['error' => 'Event filter must be a single event name.'], 400);
+            }
+            $event = trim($event);
+            if (strlen($event) > 200) {
+                daluyan_json(['error' => 'Event filter is too long.'], 400);
+            }
+            $includeTrackerData = ($_GET['includeTrackerData'] ?? '') === '1';
+            daluyan_json(['stats' => daluyan_dashboard_stats(
+                is_int($days) ? $days : 7,
+                $user,
+                $event === '' ? null : $event,
+                $includeTrackerData
+            )]);
+        }
+        if ($action === 'committees') {
+            daluyan_require_permission('reports.view_all');
+            daluyan_json(['committees' => daluyan_committee_directory()]);
         }
         daluyan_json(['error' => 'Unknown action.'], 404);
     }
@@ -44,7 +62,8 @@ try {
     }
 
     daluyan_verify_request();
-    $body = daluyan_read_json_body();
+    $importActions = ['import-dtn', 'import-duty', 'import-leave'];
+    $body = daluyan_read_json_body(in_array($action, $importActions, true) ? 1048576 : 65536);
 
     if ($action === 'login') {
         $email = strtolower(daluyan_required_string($body, 'email', 254));
@@ -109,6 +128,27 @@ try {
             daluyan_json(['error' => $error->getMessage()], 422);
         }
         daluyan_json(['request' => $result]);
+    }
+
+    if ($action === 'event-save') {
+        $user = daluyan_require_permission('attendance.manage_events');
+        $eventId = null;
+        if (array_key_exists('id', $body) && $body['id'] !== null) {
+            $validatedId = filter_var($body['id'], FILTER_VALIDATE_INT);
+            if (!is_int($validatedId) || $validatedId < 1) {
+                daluyan_json(['error' => 'Event identifier is invalid.'], 422);
+            }
+            $eventId = $validatedId;
+        }
+        $eventName = daluyan_required_string($body, 'name', 200);
+        $eventDate = daluyan_required_string($body, 'date', 10);
+        $venue = daluyan_required_string($body, 'venue', 200);
+        try {
+            $event = daluyan_save_duty_event($user, $eventId, $eventName, $eventDate, $venue);
+        } catch (DomainException $error) {
+            daluyan_json(['error' => $error->getMessage()], 422);
+        }
+        daluyan_json(['event' => $event], $eventId === null ? 201 : 200);
     }
 
     if ($action === 'dtn') {
@@ -208,6 +248,29 @@ try {
         }
         $request = daluyan_create_leave_request($user, $officer, $committeeKey, $startDate, $endDate, $reason);
         daluyan_json(['request' => $request], 201);
+    }
+
+    if (in_array($action, $importActions, true)) {
+        $user = daluyan_require_permission('reports.view_all');
+        $submitPermissions = [
+            'import-dtn' => 'dtn.submit_any',
+            'import-duty' => 'attendance.submit_any',
+            'import-leave' => 'leave.submit_any'
+        ];
+        daluyan_require_permission($submitPermissions[$action]);
+        if ($action === 'import-duty') {
+            daluyan_require_permission('attendance.approve');
+        }
+        $rows = $body['rows'] ?? null;
+        if (!is_array($rows)) {
+            daluyan_json(['error' => 'The import must contain a rows array.'], 422);
+        }
+        try {
+            $result = daluyan_import_mechanism_records($user, substr($action, strlen('import-')), $rows);
+        } catch (DomainException $error) {
+            daluyan_json(['error' => $error->getMessage()], 422);
+        }
+        daluyan_json(['import' => $result], 201);
     }
 
     daluyan_json(['error' => 'Unknown action.'], 404);

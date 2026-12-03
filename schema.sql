@@ -61,6 +61,46 @@ CREATE TABLE IF NOT EXISTS user_committees (
   CONSTRAINT fk_user_committees_committee FOREIGN KEY (committee_key) REFERENCES committees(committee_key)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS duty_events (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  event_name VARCHAR(200) NOT NULL UNIQUE,
+  event_date DATE NOT NULL,
+  venue VARCHAR(200) NOT NULL,
+  created_by BIGINT UNSIGNED NOT NULL,
+  updated_by BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_duty_events_date (event_date),
+  CONSTRAINT fk_duty_events_creator FOREIGN KEY (created_by) REFERENCES users(id),
+  CONSTRAINT fk_duty_events_updater FOREIGN KEY (updated_by) REFERENCES users(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS duty_event_members (
+  event_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  assigned_by BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (event_id, user_id),
+  INDEX idx_duty_event_members_user (user_id, event_id),
+  CONSTRAINT fk_duty_event_members_event FOREIGN KEY (event_id) REFERENCES duty_events(id) ON DELETE CASCADE,
+  CONSTRAINT fk_duty_event_members_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_duty_event_members_assigner FOREIGN KEY (assigned_by) REFERENCES users(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS duty_event_logs (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT UNSIGNED NOT NULL,
+  event_type VARCHAR(50) NOT NULL COMMENT 'Examples: time_in, time_out, break_start, break_end',
+  status VARCHAR(50) NOT NULL DEFAULT 'active',
+  notes TEXT NULL,
+  event_timestamp DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_duty_event_logs_user_id (user_id),
+  INDEX idx_duty_event_logs_event_timestamp (event_timestamp),
+  CONSTRAINT fk_duty_event_logs_user FOREIGN KEY (user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS dtn_sequences (
   sequence_year SMALLINT UNSIGNED PRIMARY KEY,
   next_number INT UNSIGNED NOT NULL DEFAULT 1
@@ -154,6 +194,7 @@ INSERT INTO permissions (permission_key, description) VALUES
   ('attendance.submit_self', 'Submit attendance for the signed-in user'),
   ('attendance.submit_any', 'Submit attendance for any directory officer'),
   ('attendance.approve', 'Approve or reject attendance entry requests'),
+  ('attendance.manage_events', 'Create and update event schedules and assignments'),
   ('dtn.view_all', 'View document tracking requests'),
   ('dtn.submit_self', 'Submit a document tracking request for the signed-in user'),
   ('dtn.submit_any', 'Submit a document tracking request for any requester'),
@@ -169,6 +210,7 @@ INSERT INTO role_permissions (role_key, permission_key) VALUES
   ('adviser', 'attendance.submit_self'),
   ('adviser', 'attendance.submit_any'),
   ('adviser', 'dtn.view_all'),
+  ('adviser', 'attendance.manage_events'),
   ('adviser', 'dtn.submit_self'),
   ('adviser', 'dtn.submit_any'),
   ('adviser', 'leave.view_all'),
@@ -180,6 +222,7 @@ INSERT INTO role_permissions (role_key, permission_key) VALUES
   ('executive', 'attendance.submit_self'),
   ('executive', 'attendance.submit_any'),
   ('executive', 'dtn.view_all'),
+  ('executive', 'attendance.manage_events'),
   ('executive', 'dtn.submit_self'),
   ('executive', 'dtn.submit_any'),
   ('executive', 'leave.view_all'),
