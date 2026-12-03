@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EVENT DUTY | Attendance Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{brandCyan:'#55CFF5',brandTeal:'#0088B3',brandOrange:'#FF6F32',brandAmber:'#EEA61C',darkBase:'#060a12',darkSurface:'#0b1322'},fontFamily:{poppins:['Poppins','sans-serif']}}}}</script>
+<style>
+*{box-sizing:border-box}body{font-family:Poppins,sans-serif;background:#060a12;color:#f3f4f6;overflow-x:hidden}
+.glass-panel{background:rgba(255,255,255,.05);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.12);box-shadow:0 20px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.glass-card{background:rgba(255,255,255,.05);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.25);transition:.25s}
+.glass-card:hover{background:rgba(255,255,255,.075);border-color:rgba(85,207,245,.35);transform:translateY(-2px)}
+.glass-input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);color:white;outline:none}
+.glass-input:focus{border-color:#55CFF5;box-shadow:0 0 0 3px rgba(85,207,245,.12)}
+.gradient-text{background:linear-gradient(135deg,#55CFF5,#FF6F32 65%,#EEA61C);-webkit-background-clip:text;color:transparent}
+.btn-primary{background:linear-gradient(135deg,#FF6F32,#EEA61C);box-shadow:0 8px 25px rgba(255,111,50,.2);transition:.2s}.btn-primary:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.btn-cyan{background:linear-gradient(135deg,#0088B3,#55CFF5);color:#06121b;transition:.2s}.btn-cyan:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.nav-link{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;color:#9ca3af;transition:.2s;font-size:13px;font-weight:500}
+.nav-link:hover,.nav-link.active{background:rgba(85,207,245,.11);color:#55CFF5;border:1px solid rgba(85,207,245,.16)}
+.nav-link i{width:18px;text-align:center}.pill{padding:4px 10px;border-radius:999px;font-size:10px;font-weight:600;letter-spacing:.02em}
+.status-present{background:rgba(34,197,94,.13);color:#86efac}.status-late{background:rgba(238,166,28,.14);color:#fcd34d}.status-absent{background:rgba(248,113,113,.13);color:#fca5a5}.status-duty{background:rgba(85,207,245,.13);color:#7dd3fc}
+th{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:#8492a6;font-weight:600;text-align:left;padding:13px 15px}td{padding:14px 15px;border-top:1px solid rgba(255,255,255,.07);font-size:12px;color:#d1d5db}
+tbody tr:hover{background:rgba(255,255,255,.035)}.modal-bg{background:rgba(0,0,0,.72);backdrop-filter:blur(8px)}
+::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:10px}
+@media(max-width:900px){#sidebar{position:fixed;left:-280px;top:0;bottom:0;width:260px;z-index:60;transition:left .25s}#sidebar.open{left:0}#main{margin-left:0!important}.mobile-only{display:flex!important}}
+</style>
+</head>
+<body class="min-h-screen">
+<div class="fixed inset-0 overflow-hidden pointer-events-none">
+ <div class="absolute -top-40 -left-40 w-[32rem] h-[32rem] rounded-full blur-[140px]" style="background:rgba(85,207,245,.13)"></div>
+ <div class="absolute top-1/3 -right-40 w-[34rem] h-[34rem] rounded-full blur-[150px]" style="background:rgba(0,136,179,.15)"></div>
+ <div class="absolute bottom-0 left-1/3 w-96 h-96 rounded-full blur-[130px]" style="background:rgba(255,111,50,.10)"></div>
+</div>
+<div class="relative z-10 min-h-screen">
+ <div class="border-b border-white/10 px-5 py-2 text-[10px] text-slate-400 flex flex-wrap justify-between gap-2">
+  <span class="text-brandCyan"><i class="fa-solid fa-graduation-cap mr-2"></i><b class="text-white">Batangas State University</b> · ARASOF-Nasugbu Campus</span>
+  <span><i class="fa-regular fa-calendar mr-2 text-brandOrange"></i><span id="topDate"></span><span class="mx-3 text-slate-700">|</span><i class="fa-solid fa-circle text-green-400 text-[7px] mr-1"></i>System Online</span>
+ </div>
+ <div class="flex">
+  <aside id="sidebar" class="w-[250px] shrink-0 min-h-[calc(100vh-34px)] p-4 border-r border-white/10 bg-[#080f1b]/90">
+   <div class="flex items-center gap-3 px-2 py-4 mb-5">
+    <div class="w-11 h-11 rounded-xl p-[2px]" style="background:linear-gradient(135deg,#55CFF5,#FF6F32,#EEA61C)"><div class="w-full h-full bg-[#080f1b] rounded-[10px] flex items-center justify-center text-brandCyan"><i class="fa-solid fa-clipboard-check text-xl"></i></div></div>
+    <div><div class="font-extrabold tracking-wide text-white text-sm">EVENT <span class="gradient-text">DUTY</span></div><div class="text-[9px] text-slate-500 tracking-[.18em]">ATTENDANCE TRACKER</div></div>
+   </div>
+   <div class="text-[9px] text-slate-600 font-bold tracking-[.2em] px-3 mb-2">WORKSPACE</div>
+   <nav class="space-y-1">
+    <button class="nav-link active w-full" data-page="dashboard"><i class="fa-solid fa-chart-pie"></i>Dashboard</button>
+    <button class="nav-link w-full" data-page="attendance"><i class="fa-solid fa-clipboard-user"></i>Attendance</button>
+    <button class="nav-link w-full" data-page="members"><i class="fa-solid fa-users"></i>Duty Members</button>
+    <button class="nav-link w-full" data-page="events"><i class="fa-solid fa-calendar-days"></i>Events</button>
+    <button class="nav-link w-full" data-page="reports"><i class="fa-solid fa-chart-column"></i>Reports & Export</button>
+   </nav>
+   <div class="text-[9px] text-slate-600 font-bold tracking-[.2em] px-3 mt-8 mb-2">SYSTEM</div>
+   <button class="nav-link w-full" id="resetBtn"><i class="fa-solid fa-rotate-left"></i>Reset Demo Data</button>
+   <div class="glass-panel rounded-2xl p-4 mt-10">
+    <div class="flex items-center gap-2 text-brandCyan text-xs font-semibold"><i class="fa-solid fa-circle-info"></i>Quick guide</div>
+    <p class="text-[10px] leading-5 text-slate-400 mt-2">Select an event, then mark members present, late, or absent. Your changes are saved in this browser.</p>
+   </div>
+   <div class="absolute bottom-5 left-6 text-[9px] text-slate-600">DALUYAN-INSPIRED INTERFACE · v1.0</div>
+  </aside>
+  <main id="main" class="min-w-0 flex-1 p-4 md:p-7 lg:p-9">
+   <header class="glass-panel rounded-2xl px-4 md:px-6 py-3 flex items-center justify-between mb-7">
+    <div class="flex items-center gap-3"><button id="menuBtn" class="mobile-only hidden text-slate-300"><i class="fa-solid fa-bars"></i></button><div><div class="text-[9px] text-slate-500 tracking-[.18em] uppercase">Student Council Operations</div><div class="font-semibold text-sm" id="pageCrumb">Overview / Dashboard</div></div></div>
+    <div class="flex items-center gap-3"><span class="hidden sm:block text-[10px] text-slate-400"><i class="fa-solid fa-shield-halved text-brandCyan mr-1"></i> Duty Coordinator</span><div class="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold text-[#07121c]" style="background:linear-gradient(135deg,#55CFF5,#0088B3)">DC</div></div>
+   </header>
+   <section id="dashboardPage">
+    <div class="flex flex-wrap justify-between items-end gap-4 mb-6"><div><div class="text-xs text-brandCyan font-semibold mb-1">WELCOME BACK, COORDINATOR</div><h1 class="text-2xl md:text-3xl font-bold">Duty <span class="gradient-text">Overview</span></h1><p class="text-xs text-slate-400 mt-2">Monitor event attendance and keep every duty team organized.</p></div><button class="btn-primary rounded-xl px-5 py-3 text-xs font-semibold" onclick="openAttendanceModal()"><i class="fa-solid fa-plus mr-2"></i>Record Attendance</button></div>
+    <div class="glass-panel rounded-2xl p-4 md:p-5 mb-6 flex flex-wrap items-center justify-between gap-4">
+     <div><div class="text-[10px] text-slate-500 uppercase tracking-widest mb-2">Currently viewing</div><div class="font-semibold text-sm" id="activeEventName">University Foundation Week</div><div class="text-[10px] text-slate-400 mt-1" id="activeEventMeta">December 1, 2026 · Main Campus</div></div>
+     <div class="flex items-center gap-2"><label class="text-[10px] text-slate-400">Event</label><select id="eventSelect" class="glass-input rounded-xl px-3 py-2 text-xs min-w-[190px]"></select><button class="glass-button-secondary rounded-xl px-3 py-2 text-xs" onclick="showPage('events')"><i class="fa-solid fa-gear"></i></button></div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+     <div class="glass-card rounded-2xl p-5"><div class="flex justify-between"><span class="text-[10px] text-slate-400">TOTAL DUTY MEMBERS</span><i class="fa-solid fa-users text-brandCyan"></i></div><div class="text-3xl font-bold mt-3" id="statTotal">0</div><div class="text-[10px] text-slate-500 mt-2">Assigned to this event</div></div>
+     <div class="glass-card rounded-2xl p-5"><div class="flex justify-between"><span class="text-[10px] text-slate-400">PRESENT</span><i class="fa-solid fa-circle-check text-green-400"></i></div><div class="text-3xl font-bold mt-3 text-green-300" id="statPresent">0</div><div class="text-[10px] text-slate-500 mt-2">Successfully checked in</div></div>
+     <div class="glass-card rounded-2xl p-5"><div class="flex justify-between"><span class="text-[10px] text-slate-400">LATE</span><i class="fa-solid fa-clock text-amber-300"></i></div><div class="text-3xl font-bold mt-3 text-amber-200" id="statLate">0</div><div class="text-[10px] text-slate-500 mt-2">Arrived after call time</div></div>
+     <div class="glass-card rounded-2xl p-5"><div class="flex justify-between"><span class="text-[10px] text-slate-400">ABSENT</span><i class="fa-solid fa-circle-xmark text-red-300"></i></div><div class="text-3xl font-bold mt-3 text-red-300" id="statAbsent">0</div><div class="text-[10px] text-slate-500 mt-2">Not yet checked in</div></div>
+    </div>
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-6">
+     <div class="glass-panel rounded-2xl p-5 xl:col-span-2"><div class="flex justify-between items-center mb-5"><div><h2 class="font-semibold text-sm">Attendance Summary</h2><p class="text-[10px] text-slate-500 mt-1">Current event participation</p></div><span class="pill status-duty" id="attendanceRate">0% ATTENDANCE</span></div><div class="h-3 rounded-full bg-white/10 overflow-hidden flex"><div id="presentBar" class="bg-green-400 h-full" style="width:0%"></div><div id="lateBar" class="bg-amber-300 h-full" style="width:0%"></div><div id="absentBar" class="bg-red-400 h-full" style="width:0%"></div></div><div class="flex flex-wrap gap-5 mt-4 text-[10px] text-slate-400"><span><i class="fa-solid fa-circle text-green-400 mr-1"></i>Present</span><span><i class="fa-solid fa-circle text-amber-300 mr-1"></i>Late</span><span><i class="fa-solid fa-circle text-red-400 mr-1"></i>Absent</span></div></div>
+     <div class="glass-panel rounded-2xl p-5"><h2 class="font-semibold text-sm">Event Details</h2><div class="space-y-4 mt-4 text-[11px]"><div><div class="text-slate-500 text-[9px] uppercase">Event date</div><div id="detailDate" class="mt-1">—</div></div><div><div class="text-slate-500 text-[9px] uppercase">Venue</div><div id="detailVenue" class="mt-1">—</div></div><div><div class="text-slate-500 text-[9px] uppercase">Call time</div><div id="detailTime" class="mt-1">—</div></div></div></div>
+    </div>
+    <div class="glass-panel rounded-2xl overflow-hidden"><div class="p-5 flex justify-between items-center gap-3"><div><h2 class="font-semibold text-sm">Recent Attendance</h2><p class="text-[10px] text-slate-500 mt-1">Latest duty member records</p></div><button class="text-brandCyan text-[10px] font-semibold" onclick="showPage('attendance')">View all <i class="fa-solid fa-arrow-right ml-1"></i></button></div><div class="overflow-x-auto"><table class="w-full"><thead><tr><th>Member</th><th>Committee / Role</th><th>Time In</th><th>Status</th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
+   </section>
+   <section id="attendancePage" class="hidden">
+    <div class="flex flex-wrap justify-between items-end gap-4 mb-6"><div><div class="text-xs text-brandCyan font-semibold mb-1">DUTY LOGS</div><h1 class="text-2xl font-bold">Attendance <span class="gradient-text">Records</span></h1><p class="text-xs text-slate-400 mt-2">Search, update, and manage event attendance.</p></div><button class="btn-primary rounded-xl px-5 py-3 text-xs font-semibold" onclick="openAttendanceModal()"><i class="fa-solid fa-plus mr-2"></i>Add Record</button></div>
+    <div class="glass-panel rounded-2xl p-4 mb-5 flex flex-wrap gap-3 justify-between"><input id="attendanceSearch" class="glass-input rounded-xl px-4 py-2.5 text-xs flex-1 min-w-[190px]" placeholder="Search name, ID, or committee..." oninput="renderAttendance()"><select id="statusFilter" class="glass-input rounded-xl px-3 py-2 text-xs" onchange="renderAttendance()"><option value="">All statuses</option><option>Present</option><option>Late</option><option>Absent</option></select><button class="glass-button-secondary rounded-xl px-4 py-2 text-xs" onclick="exportCSV()"><i class="fa-solid fa-file-csv mr-2 text-brandCyan"></i>Export CSV</button></div>
+    <div class="glass-panel rounded-2xl overflow-hidden"><div class="p-5 border-b border-white/10 flex justify-between"><div class="text-sm font-semibold">Member Attendance <span class="text-slate-500 text-xs font-normal" id="recordCount"></span></div><span class="text-[10px] text-slate-500" id="attendanceEventLabel"></span></div><div class="overflow-x-auto"><table class="w-full"><thead><tr><th>Member</th><th>Committee / Role</th><th>Time In</th><th>Time Out</th><th>Status</th><th>Actions</th></tr></thead><tbody id="attendanceRows"></tbody></table></div></div>
+   </section>
+   <section id="membersPage" class="hidden">
+    <div class="flex flex-wrap justify-between items-end gap-4 mb-6"><div><div class="text-xs text-brandCyan font-semibold mb-1">PEOPLE DIRECTORY</div><h1 class="text-2xl font-bold">Duty <span class="gradient-text">Members</span></h1><p class="text-xs text-slate-400 mt-2">Manage the members assigned to your event.</p></div><button class="btn-primary rounded-xl px-5 py-3 text-xs font-semibold" onclick="openMemberModal()"><i class="fa-solid fa-user-plus mr-2"></i>Add Member</button></div>
+    <div class="glass-panel rounded-2xl p-4 mb-5"><input id="memberSearch" class="glass-input rounded-xl px-4 py-2.5 text-xs w-full md:w-80" placeholder="Search duty members..." oninput="renderMembers()"></div>
+    <div id="memberGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+   </section>
+   <section id="eventsPage" class="hidden">
+    <div class="flex flex-wrap justify-between items-end gap-4 mb-6"><div><div class="text-xs text-brandCyan font-semibold mb-1">SCHEDULE & ASSIGNMENTS</div><h1 class="text-2xl font-bold">Manage <span class="gradient-text">Events</span></h1><p class="text-xs text-slate-400 mt-2">Create events and switch between attendance lists.</p></div><button class="btn-primary rounded-xl px-5 py-3 text-xs font-semibold" onclick="openEventModal()"><i class="fa-solid fa-plus mr-2"></i>Create Event</button></div>
+    <div id="eventGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+   </section>
+   <section id="reportsPage" class="hidden">
+    <div class="mb-6"><div class="text-xs text-brandCyan font-semibold mb-1">DATA & INSIGHTS</div><h1 class="text-2xl font-bold">Reports <span class="gradient-text">& Export</span></h1><p class="text-xs text-slate-400 mt-2">Attendance totals and downloadable records.</p></div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5"><div class="glass-card rounded-2xl p-5"><div class="text-[10px] text-slate-400">PRESENT RATE</div><div id="reportRate" class="text-3xl font-bold text-green-300 mt-2">0%</div></div><div class="glass-card rounded-2xl p-5"><div class="text-[10px] text-slate-400">TOTAL RECORDS</div><div id="reportTotal" class="text-3xl font-bold mt-2">0</div></div><div class="glass-card rounded-2xl p-5"><div class="text-[10px] text-slate-400">EVENTS CREATED</div><div id="reportEvents" class="text-3xl font-bold mt-2">0</div></div></div>
+    <div class="glass-panel rounded-2xl p-6"><h2 class="font-semibold text-sm mb-2">Export event attendance</h2><p class="text-xs text-slate-400 mb-5">Download a CSV file that can be opened in Microsoft Excel or Google Sheets.</p><button class="btn-cyan rounded-xl px-5 py-3 text-xs font-bold" onclick="exportCSV()"><i class="fa-solid fa-download mr-2"></i>Download CSV Report</button><p class="text-[10px] text-slate-500 mt-4">The export includes member ID, name, committee, event, date, time in, time out, and attendance status.</p></div>
+   </section>
+   <footer class="text-center text-[9px] text-slate-600 mt-10 pb-3">EVENT DUTY ATTENDANCE TRACKER · DALUYAN-INSPIRED GLASS INTERFACE</footer>
+  </main>
+ </div>
+</div>
+<div id="modal" class="hidden fixed inset-0 z-[100] modal-bg items-center justify-center p-4">
+ <div class="glass-panel rounded-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+  <div class="flex justify-between items-center mb-5"><div><div class="text-[9px] tracking-widest text-brandCyan uppercase" id="modalEyebrow">New record</div><h2 class="font-bold text-lg" id="modalTitle">Add Attendance</h2></div><button onclick="closeModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button></div>
+  <form id="modalForm" class="space-y-4"></form>
+ </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const today=new Date();
+$('topDate').textContent=today.toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+const seed={
+ events:[{id:1,name:'University Foundation Week',date:'2026-12-01',venue:'Main Campus Grounds',time:'7:30 AM',description:'Campus-wide celebration and activities'},{id:2,name:'Student Leadership Summit',date:'2026-12-08',venue:'Audio Visual Room',time:'8:00 AM',description:'Leadership training and workshops'},{id:3,name:'Community Outreach Program',date:'2026-12-15',venue:'Nasugbu Community Center',time:'6:30 AM',description:'Community service activity'}],
+ members:[{id:'SSC-001',name:'Alexandra Reyes',committee:'Program and Secretariat',role:'Committee Head',email:'alexandra.reyes@school.edu'},{id:'SSC-002',name:'Joshua Mendoza',committee:'Technical Committee',role:'Technical Staff',email:'joshua.mendoza@school.edu'},{id:'SSC-003',name:'Sofia Garcia',committee:'Documentation Committee',role:'Documentation Staff',email:'sofia.garcia@school.edu'},{id:'SSC-004',name:'Liam Santos',committee:'Logistics Committee',role:'Logistics Staff',email:'liam.santos@school.edu'},{id:'SSC-005',name:'Isabella Cruz',committee:'Registration Committee',role:'Registration Staff',email:'isabella.cruz@school.edu'},{id:'SSC-006',name:'Noah Flores',committee:'Creatives Committee',role:'Creatives Staff',email:'noah.flores@school.edu'}],
+ records:[
+ {eventId:1,memberId:'SSC-001',status:'Present',timeIn:'7:12 AM',timeOut:'',note:''},{eventId:1,memberId:'SSC-002',status:'Present',timeIn:'7:20 AM',timeOut:'',note:''},{eventId:1,memberId:'SSC-003',status:'Late',timeIn:'7:48 AM',timeOut:'',note:''},{eventId:1,memberId:'SSC-004',status:'Present',timeIn:'7:18 AM',timeOut:'',note:''},{eventId:1,memberId:'SSC-005',status:'Absent',timeIn:'',timeOut:'',note:''},{eventId:1,memberId:'SSC-006',status:'Present',timeIn:'7:25 AM',timeOut:'',note:''},
+ {eventId:2,memberId:'SSC-001',status:'Absent',timeIn:'',timeOut:'',note:''},{eventId:2,memberId:'SSC-002',status:'Absent',timeIn:'',timeOut:'',note:''},{eventId:2,memberId:'SSC-003',status:'Absent',timeIn:'',timeOut:'',note:''},{eventId:2,memberId:'SSC-004',status:'Absent',timeIn:'',timeOut:'',note:''},{eventId:2,memberId:'SSC-005',status:'Absent',timeIn:'',timeOut:'',note:''},{eventId:2,memberId:'SSC-006',status:'Absent',timeIn:'',timeOut:'',note:''},
+ {eventId:3,memberId:'SSC-001',status:'Absent',timeIn:'',timeOut:'',note:''},{eventId:3,memberId:'SSC-002',status:'Absent',timeIn:'',timeOut:'',note:''},{eventId:3,memberId:'SSC-003',status:'Absent',timeIn:'',timeOut:'',note:''},{eventId:3,memberId:'SSC-004',status:'Absent',timeIn:'',timeOut:'',note:''},{eventId:3,memberId:'SSC-005',status:'Absent',timeIn:'',timeOut:'',note:''},{eventId:3,memberId:'SSC-006',status:'Absent',timeIn:'',timeOut:'',note:''}]};
+let data;try{data=JSON.parse(localStorage.getItem('eventDutyData'))||structuredClone(seed)}catch(e){data=JSON.parse(JSON.stringify(seed))}
+let activeEvent=1;
+function save(){localStorage.setItem('eventDutyData',JSON.stringify(data));}
+function currentRecords(){return data.records.filter(r=>r.eventId===activeEvent)}
+function member(id){return data.members.find(m=>m.id===id)||{id,name:'Unknown member',committee:'—',role:'—'}}
+function eventObj(id=activeEvent){return data.events.find(e=>e.id===id)||data.events[0]}
+function statusPill(s){return `<span class="pill ${s==='Present'?'status-present':s==='Late'?'status-late':'status-absent'}">${s.toUpperCase()}</span>`}
+function initials(name){return name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}
+function refresh(){
+ if(!eventObj())return;
+ const ev=eventObj(),rs=currentRecords(),total=rs.length,p=rs.filter(x=>x.status==='Present').length,l=rs.filter(x=>x.status==='Late').length,a=rs.filter(x=>x.status==='Absent').length,rate=total?Math.round((p+l)/total*100):0;
+ $('activeEventName').textContent=ev.name;$('activeEventMeta').textContent=`${formatDate(ev.date)} · ${ev.venue}`;
+ $('detailDate').textContent=formatDate(ev.date);$('detailVenue').textContent=ev.venue;$('detailTime').textContent=ev.time;
+ $('statTotal').textContent=total;$('statPresent').textContent=p;$('statLate').textContent=l;$('statAbsent').textContent=a;
+ $('attendanceRate').textContent=rate+'% ATTENDANCE';$('presentBar').style.width=(total?p/total*100:0)+'%';$('lateBar').style.width=(total?l/total*100:0)+'%';$('absentBar').style.width=(total?a/total*100:0)+'%';
+ $('recentRows').innerHTML=rs.slice().sort((x,y)=>(y.timeIn||'').localeCompare(x.timeIn||'')).slice(0,5).map(r=>{let m=member(r.memberId);return `<tr><td><div class="font-semibold text-white">${m.name}</div><div class="text-[10px] text-slate-500">${m.id}</div></td><td>${m.committee}</td><td>${r.timeIn||'—'}</td><td>${statusPill(r.status)}</td></tr>`}).join('')||emptyRow(4);
+ $('eventSelect').innerHTML=data.events.map(e=>`<option value="${e.id}" ${e.id===activeEvent?'selected':''}>${e.name}</option>`).join('');
+ $('attendanceEventLabel').textContent=ev.name;
+ renderAttendance();renderMembers();renderEvents();
+ $('reportRate').textContent=rate+'%';$('reportTotal').textContent=rs.length;$('reportEvents').textContent=data.events.length;
+}
+function formatDate(s){if(!s)return'—';return new Date(s+'T00:00:00').toLocaleDateString('en-PH',{month:'long',day:'numeric',year:'numeric'})}
+function emptyRow(n){return `<tr><td colspan="${n}" class="text-center text-slate-500 py-10">No records found.</td></tr>`}
+function renderAttendance(){
+ const q=($('attendanceSearch')?.value||'').toLowerCase(),f=$('statusFilter')?.value||'';
+ let rs=currentRecords().filter(r=>{let m=member(r.memberId);return(!q||[m.name,m.id,m.committee].join(' ').toLowerCase().includes(q))&&(!f||r.status===f)});
+ $('recordCount').textContent=`(${rs.length})`;
+ $('attendanceRows').innerHTML=rs.map(r=>{let m=member(r.memberId);return `<tr><td><div class="font-semibold text-white">${m.name}</div><div class="text-[10px] text-slate-500">${m.id}</div></td><td>${m.committee}<div class="text-[10px] text-slate-500">${m.role}</div></td><td>${r.timeIn||'—'}</td><td>${r.timeOut||'—'}</td><td>${statusPill(r.status)}</td><td><div class="flex gap-2"><button class="text-brandCyan hover:text-white" title="Edit" onclick="editRecord('${r.memberId}')"><i class="fa-solid fa-pen"></i></button><button class="text-green-300 hover:text-white" title="Check out" onclick="checkOut('${r.memberId}')"><i class="fa-solid fa-right-from-bracket"></i></button><button class="text-red-300 hover:text-white" title="Remove record" onclick="removeRecord('${r.memberId}')"><i class="fa-solid fa-trash"></i></button></div></td></tr>`}).join('')||emptyRow(6);
+}
+function renderMembers(){
+ let q=($('memberSearch')?.value||'').toLowerCase();
+ $('memberGrid').innerHTML=data.members.filter(m=>[m.name,m.id,m.committee].join(' ').toLowerCase().includes(q)).map(m=>`<div class="glass-card rounded-2xl p-5"><div class="flex items-center gap-3"><div class="w-11 h-11 rounded-xl flex items-center justify-center font-bold text-sm text-[#06121b]" style="background:linear-gradient(135deg,#55CFF5,#0088B3)">${initials(m.name)}</div><div class="min-w-0"><div class="font-semibold text-sm">${m.name}</div><div class="text-[10px] text-slate-500">${m.id}</div></div><button class="ml-auto text-slate-500 hover:text-brandCyan" onclick="editMember('${m.id}')"><i class="fa-solid fa-pen"></i></button></div><div class="mt-4 text-[11px] text-slate-300">${m.committee}</div><div class="text-[10px] text-slate-500 mt-1">${m.role}</div><div class="text-[10px] text-slate-500 mt-3"><i class="fa-regular fa-envelope mr-2 text-brandCyan"></i>${m.email||'No email provided'}</div></div>`).join('')||'<div class="text-slate-500 text-xs">No members found.</div>';
+}
+function renderEvents(){
+ $('eventGrid').innerHTML=data.events.map(e=>{let n=data.records.filter(r=>r.eventId===e.id).length,p=data.records.filter(r=>r.eventId===e.id&&r.status!=='Absent').length;return `<div class="glass-card rounded-2xl p-5 ${e.id===activeEvent?'border-brandCyan/40':''}"><div class="flex justify-between"><span class="pill status-duty">${e.id===activeEvent?'ACTIVE EVENT':'EVENT'}</span><button class="text-slate-500 hover:text-brandCyan" onclick="editEvent(${e.id})"><i class="fa-solid fa-pen"></i></button></div><h3 class="font-semibold mt-4">${e.name}</h3><div class="text-[10px] text-slate-400 mt-2"><i class="fa-regular fa-calendar text-brandCyan mr-2"></i>${formatDate(e.date)}</div><div class="text-[10px] text-slate-400 mt-2"><i class="fa-solid fa-location-dot text-brandOrange mr-2"></i>${e.venue}</div><div class="border-t border-white/10 mt-4 pt-4 flex justify-between text-[10px] text-slate-400"><span>${n} assigned · ${p} present/late</span><button class="text-brandCyan font-semibold" onclick="switchEvent(${e.id})">View attendance →</button></div></div>`}).join('');
+}
+function switchEvent(id){activeEvent=id;refresh();showPage('dashboard')}
+function showPage(p){
+ ['dashboard','attendance','members','events','reports'].forEach(x=>$(x+'Page').classList.toggle('hidden',x!==p));
+ document.querySelectorAll('.nav-link[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
+ $('pageCrumb').textContent='Overview / '+({dashboard:'Dashboard',attendance:'Attendance',members:'Duty Members',events:'Events',reports:'Reports & Export'}[p]);
+ if(p==='attendance')renderAttendance();if(p==='members')renderMembers();if(p==='events')renderEvents();if(p==='reports')refresh();
+ $('sidebar').classList.remove('open');
+}
+document.querySelectorAll('.nav-link[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+$('eventSelect').addEventListener('change',e=>{activeEvent=Number(e.target.value);refresh()});
+$('menuBtn').addEventListener('click',()=>$('sidebar').classList.toggle('open'));
+function openModal(title,eyebrow,fields,onSave){
+ $('modalTitle').textContent=title;$('modalEyebrow').textContent=eyebrow;
+ $('modalForm').innerHTML=fields+'<div class="flex justify-end gap-3 pt-3"><button type="button" class="glass-button-secondary rounded-xl px-4 py-2.5 text-xs" onclick="closeModal()">Cancel</button><button class="btn-primary rounded-xl px-5 py-2.5 text-xs font-semibold" type="submit">Save changes</button></div>';
+ $('modal').classList.remove('hidden');$('modal').classList.add('flex');
+ $('modalForm').onsubmit=e=>{e.preventDefault();onSave(new FormData(e.target));};
+}
+function field(label,name,value='',type='text',required=true,extra=''){return `<label class="block"><span class="text-[10px] text-slate-400 block mb-2">${label}</span><input class="glass-input rounded-xl w-full px-3 py-3 text-xs" name="${name}" type="${type}" value="${String(value??'').replace(/"/g,'&quot;')}" ${required?'required':''} ${extra}></label>`}
+function closeModal(){$('modal').classList.add('hidden');$('modal').classList.remove('flex')}
+function openAttendanceModal(id=null){
+ let r=id?currentRecords().find(x=>x.memberId===id):null;
+ // Every member already has an attendance row (usually marked Absent) for each event.
+ // Show all members here so the coordinator can select and update that existing row.
+ let available=data.members;
+ let memberColors=['#55CFF5','#FF9A62','#A78BFA','#86EFAC','#F9A8D4','#FCD34D','#67E8F9','#FDA4AF'];
+ let select=`<label class="block"><span class="text-[10px] text-slate-400 block mb-2">Duty member</span><select id="attendanceMemberSelect" class="glass-input rounded-xl w-full px-3 py-3 text-xs" name="memberId" required><option value="">Select duty member</option>${available.map((m,i)=>`<option value="${m.id}" style="color:${memberColors[i%memberColors.length]};background:#0b1322" ${r?.memberId===m.id?'selected':''}>● ${m.name} · ${m.id}</option>`).join('')}</select><span class="text-[9px] text-slate-500 mt-2 block">Each duty member is shown in a different color.</span></label>`;
+ let status=`<label class="block"><span class="text-[10px] text-slate-400 block mb-2">Attendance status</span><select class="glass-input rounded-xl w-full px-3 py-3 text-xs" name="status"><option ${r?.status==='Present'?'selected':''}>Present</option><option ${r?.status==='Late'?'selected':''}>Late</option><option ${r?.status==='Absent'?'selected':''}>Absent</option></select></label>`;
+ openModal(r?'Update Attendance':'Record Attendance','Attendance log',select+field('Time in','timeIn',r?.timeIn|| (new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})))+field('Time out (optional)','timeOut',r?.timeOut||'', 'text',false)+status+field('Notes (optional)','note',r?.note||'','text',false),fd=>{
+  let mid=fd.get('memberId'),old=currentRecords().find(x=>x.memberId===mid);
+  let obj={eventId:activeEvent,memberId:mid,status:fd.get('status'),timeIn:fd.get('status')==='Absent'?'':fd.get('timeIn'),timeOut:fd.get('timeOut'),note:fd.get('note')};
+  if(old)Object.assign(old,obj);else data.records.push(obj);save();closeModal();refresh();
+ });
+}
+function editRecord(id){openAttendanceModal(id)}
+function checkOut(id){let r=currentRecords().find(x=>x.memberId===id);if(!r)return;if(r.status==='Absent'){alert('Mark this member present or late before checking out.');return}r.timeOut=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});save();refresh()}
+function removeRecord(id){if(!confirm('Remove this attendance record?'))return;data.records=data.records.filter(r=>!(r.eventId===activeEvent&&r.memberId===id));save();refresh()}
+function openMemberModal(id=null){
+ let m=id?member(id):null;
+ openModal(m?'Edit Duty Member':'Add Duty Member','Member directory',field('Member ID','id',m?.id||'SSC-'+String(data.members.length+1).padStart(3,'0'))+field('Full name','name',m?.name||'')+field('Committee','committee',m?.committee||'')+field('Role','role',m?.role||'')+field('Email address','email',m?.email||'','email',false),fd=>{
+ let obj={id:fd.get('id').trim(),name:fd.get('name').trim(),committee:fd.get('committee').trim(),role:fd.get('role').trim(),email:fd.get('email').trim()};
+ if(m){data.members=data.members.map(x=>x.id===id?obj:x)}else{if(data.members.some(x=>x.id===obj.id)){alert('Member ID already exists.');return}data.members.push(obj);data.events.forEach(e=>data.records.push({eventId:e.id,memberId:obj.id,status:'Absent',timeIn:'',timeOut:'',note:''}))}
+ save();closeModal();refresh();
+ });
+}
+function editMember(id){openMemberModal(id)}
+function openEventModal(id=null){
+ let e=id?eventObj(id):null;
+ openModal(e?'Edit Event':'Create Event','Event schedule',field('Event name','name',e?.name||'')+field('Event date','date',e?.date||'2026-12-01','date')+field('Venue','venue',e?.venue||'')+field('Call time','time',e?.time||'7:30 AM')+field('Description','description',e?.description||'','text',false),fd=>{
+ let obj={id:e?.id||Date.now(),name:fd.get('name').trim(),date:fd.get('date'),venue:fd.get('venue').trim(),time:fd.get('time').trim(),description:fd.get('description').trim()};
+ if(e)Object.assign(e,obj);else{data.events.push(obj);data.members.forEach(m=>data.records.push({eventId:obj.id,memberId:m.id,status:'Absent',timeIn:'',timeOut:'',note:''}));activeEvent=obj.id}
+ save();closeModal();refresh();
+ });
+}
+function editEvent(id){openEventModal(id)}
+function exportCSV(){
+ let ev=eventObj(),rows=[['Member ID','Name','Committee','Role','Event','Date','Time In','Time Out','Status','Notes']];
+ currentRecords().forEach(r=>{let m=member(r.memberId);rows.push([m.id,m.name,m.committee,m.role,ev.name,ev.date,r.timeIn,r.timeOut,r.status,r.note||''])});
+ let csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ let a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.href=url;a.download='attendance_'+ev.name.toLowerCase().replace(/[^a-z0-9]+/g,'_')+'.csv';a.click();URL.revokeObjectURL(url);
+}
+$('resetBtn').addEventListener('click',()=>{if(confirm('Reset all changes and restore the sample data?')){data=JSON.parse(JSON.stringify(seed));activeEvent=1;save();refresh();showPage('dashboard')}});
+$('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal()});
+refresh();
+</script>
+</body></html>
