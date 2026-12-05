@@ -103,10 +103,14 @@ class Api extends BaseController
 
     public function dashboard(): ResponseInterface
     {
-        try {
-            $user = daluyan_require_permission('reports.view_all');
-        } catch (\Throwable) {
+        $user = daluyan_current_user();
+        if ($user === null) {
             return $this->jsonError('Authentication required.', 401);
+        }
+        // Mirrors ExecutiveFilter: the dashboard is served to advisers and to both
+        // executive roles. Data is still narrowed by daluyan_workspace_scope().
+        if (!daluyan_is_executive_workspace_user($user)) {
+            return $this->jsonError('You do not have permission to perform this action.', 403);
         }
 
         $days  = filter_var($this->request->getGet('days') ?? 7, FILTER_VALIDATE_INT);
@@ -134,8 +138,7 @@ class Api extends BaseController
         if ($user === null) {
             return $this->jsonError('Authentication required.', 401);
         }
-        if (!in_array($user['role'] ?? '', ['adviser', 'executive'], true)
-            && !in_array('CommFIMA', $user['assignments'] ?? [], true)) {
+        if (!daluyan_can_review_fund_requests($user)) {
             return $this->jsonError('CommFIMA access is required.', 403);
         }
         $count = (int) daluyan_db()->query("SELECT COUNT(*) FROM fund_requests WHERE status = 'pending'")->fetchColumn();
@@ -151,6 +154,9 @@ class Api extends BaseController
         if (!daluyan_user_can_review_dtn($reviewer)) {
             return $this->jsonError('You do not have permission to review DTN requests.', 403);
         }
+        // Only the pending queue is served here. Released and rejected requests
+        // live in the Archive and the latest activity panel so a decision is never
+        // listed twice in the review workspace.
         $statement = daluyan_db()->query(
             'SELECT d.id, d.request_code AS code, d.assigned_dtn AS assignedDtn,
                     d.subject, d.document_type AS documentType, d.project_title AS projectTitle,
@@ -162,10 +168,13 @@ class Api extends BaseController
                     d.rejection_sent_at AS rejectionSentAt,
                     d.created_at AS createdAt
              FROM dtn_requests d
-             ORDER BY (d.status = \'pending\') DESC, d.created_at DESC, d.id DESC
+             WHERE d.status = \'pending\'
+             ORDER BY d.created_at ASC, d.id ASC
              LIMIT 200'
         );
-        return $this->json(['requests' => $statement->fetchAll()]);
+        $requests = $statement->fetchAll();
+        $releasedCount = (int) daluyan_db()->query("SELECT COUNT(*) FROM dtn_requests WHERE status = 'released'")->fetchColumn();
+        return $this->json(['requests' => $requests, 'releasedCount' => $releasedCount]);
     }
 
     public function committees(): ResponseInterface
@@ -176,6 +185,24 @@ class Api extends BaseController
             return $this->jsonError('Authentication required.', 401);
         }
         return $this->json(['committees' => daluyan_committee_directory()]);
+    }
+
+    public function accountDirectory(): ResponseInterface
+    {
+        $user = daluyan_current_user();
+        if ($user === null) {
+            return $this->jsonError('Authentication required.', 401);
+        }
+        // The activation tab lives in the executive workspace; the roster is
+        // readable there even for accounts that may not flip the switch.
+        if (!daluyan_is_executive_workspace_user($user)) {
+            return $this->jsonError('You do not have permission to perform this action.', 403);
+        }
+        return $this->json([
+            'accounts' => daluyan_account_directory(),
+            'currentAccountId' => (int) $user['id'],
+            'canManageAccounts' => daluyan_can_manage_accounts($user)
+        ]);
     }
 
     // ── POST actions ─────────────────────────────────────────────────────────
@@ -227,7 +254,11 @@ class Api extends BaseController
         if (!$this->verifyCsrf()) {
             return $this->jsonError('Invalid CSRF token.', 403);
         }
-        daluyan_require_user();
+        // Logging out only requires a signed-in account, not a privileged role;
+        // every committee and council role must be able to end its own session.
+        if (daluyan_current_user() === null) {
+            return $this->jsonError('Authentication required.', 401);
+        }
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $params = session_get_cookie_params();
@@ -254,10 +285,16 @@ class Api extends BaseController
             return $body;
         }
 
-        try {
-            $reviewer = daluyan_require_permission('attendance.approve');
-        } catch (\Throwable) {
+        $reviewer = daluyan_current_user();
+        if ($reviewer === null) {
             return $this->jsonError('Authentication required.', 401);
+        }
+        // Advisers and higher executives review council-wide; executives review
+        // the committees they are assigned to. The row scope is enforced again
+        // when the entry is loaded, so both permissions are honoured here.
+        if (!daluyan_user_can($reviewer, 'attendance.approve')
+            && !daluyan_user_can($reviewer, 'attendance.approve_committee')) {
+            return $this->jsonError('You do not have permission to review attendance entries.', 403);
         }
 
         $requestId = filter_var($body['id'] ?? null, FILTER_VALIDATE_INT);
@@ -343,6 +380,44 @@ class Api extends BaseController
         return $this->json(['sent' => $sent]);
     }
 
+    /**
+     * Activate or inactivate one council account from the activation tab.
+     *
+     * The oversight gate is re-checked inside daluyan_set_account_active(), so
+     * the flag the sign-in screen trusts is never written on the word of the
+     * browser alone.
+     */
+    public function accountStatus(): ResponseInterface
+    {
+        if (!$this->verifyCsrf()) {
+            return $this->jsonError('Invalid CSRF token.', 403);
+        }
+        $body = $this->readJsonBody();
+        if ($body instanceof ResponseInterface) {
+            return $body;
+        }
+
+        $actor = daluyan_current_user();
+        if ($actor === null) {
+            return $this->jsonError('Authentication required.', 401);
+        }
+        if (!daluyan_can_manage_accounts($actor)) {
+            return $this->jsonError('Only the adviser and the higher executives may change account access.', 403);
+        }
+
+        $accountId = filter_var($body['id'] ?? null, FILTER_VALIDATE_INT);
+        if (!is_int($accountId) || $accountId < 1 || !array_key_exists('active', $body)) {
+            return $this->jsonError('Account or status is invalid.', 422);
+        }
+        try {
+            $account = daluyan_set_account_active($actor, $accountId, filter_var($body['active'], FILTER_VALIDATE_BOOLEAN));
+        } catch (\DomainException $error) {
+            return $this->jsonError($error->getMessage(), 422);
+        }
+
+        return $this->json(['account' => $account]);
+    }
+
     public function eventSave(): ResponseInterface
     {
         if (!$this->verifyCsrf()) {
@@ -406,19 +481,35 @@ class Api extends BaseController
             return $this->jsonError('Authentication required.', 401);
         }
 
-        $requestorName  = $this->requiredString($body, 'requestorName', 200);
-        if ($requestorName instanceof ResponseInterface) {
-            return $requestorName;
-        }
-        $classification = $this->requiredString($body, 'classification', 40);
-        if ($classification instanceof ResponseInterface) {
-            return $classification;
-        }
-        $position = $classification === 'College Governors'
-            ? ''
-            : $this->requiredString($body, 'position', 100);
-        if ($position instanceof ResponseInterface) {
-            return $position;
+        // Advisers, higher executives, and committee executives file requests on
+        // behalf of the officers they oversee, so they still describe the
+        // requestor by hand. Everyone else files for themselves, and the
+        // requestor block then comes from their own directory record.
+        $mayFileForOthers = daluyan_user_can($user, 'dtn.submit_any')
+            || daluyan_user_can($user, 'dtn.submit_committee');
+        if ($mayFileForOthers) {
+            $requestorName  = $this->requiredString($body, 'requestorName', 200);
+            if ($requestorName instanceof ResponseInterface) {
+                return $requestorName;
+            }
+            $classification = $this->requiredString($body, 'classification', 40);
+            if ($classification instanceof ResponseInterface) {
+                return $classification;
+            }
+            $position = $classification === 'College Governors'
+                ? ''
+                : $this->requiredString($body, 'position', 100);
+            if ($position instanceof ResponseInterface) {
+                return $position;
+            }
+        } else {
+            $identity = daluyan_dtn_account_identity($user);
+            $requestorName  = (string) $user['name'];
+            $classification = $identity['classification'];
+            $position       = $identity['position'];
+            if ($classification === '') {
+                return $this->jsonError('Your officer record has no DTN classification yet. Contact the Secretariat.', 422);
+            }
         }
         $documentType = $this->requiredString($body, 'documentType', 100);
         if ($documentType instanceof ResponseInterface) {
@@ -437,9 +528,11 @@ class Api extends BaseController
             return $this->jsonError('Privacy consent is required before submitting this request.', 422);
         }
 
-        $nameParts = array_map('trim', explode(',', $requestorName));
-        if (count($nameParts) !== 3 || in_array('', $nameParts, true)) {
-            return $this->jsonError('Enter the requestor name as Last Name, First Name, Middle Name.', 422);
+        if ($mayFileForOthers) {
+            $nameParts = array_map('trim', explode(',', $requestorName));
+            if (count($nameParts) !== 3 || in_array('', $nameParts, true)) {
+                return $this->jsonError('Enter the requestor name as Last Name, First Name, Middle Name.', 422);
+            }
         }
 
         if (!filter_var((string) $user['email'], FILTER_VALIDATE_EMAIL)
@@ -482,6 +575,15 @@ class Api extends BaseController
             return $officerEmailVal;
         }
         $officerEmail = strtolower($officerEmailVal);
+
+        // Accounts that cannot log duty for anyone else always record their own
+        // shift, whatever the form posts.
+        $mayLogForOthers = daluyan_user_can($user, 'attendance.submit_any')
+            || daluyan_user_can($user, 'attendance.submit_committee')
+            || daluyan_user_has_assignment($user, 'CommAIRS');
+        if (!$mayLogForOthers) {
+            $officerEmail = strtolower((string) $user['email']);
+        }
 
         $event = $this->requiredString($body, 'event', 200);
         if ($event instanceof ResponseInterface) {
@@ -549,6 +651,15 @@ class Api extends BaseController
         }
         $officerEmail = strtolower($officerEmailVal);
 
+        // Accounts that cannot file leave for anyone else always file their own,
+        // whatever the form posts.
+        $mayFileLeaveForOthers = daluyan_user_can($user, 'leave.submit_any')
+            || daluyan_user_can($user, 'leave.submit_committee')
+            || daluyan_user_has_assignment($user, 'CommAIRS');
+        if (!$mayFileLeaveForOthers) {
+            $officerEmail = strtolower((string) $user['email']);
+        }
+
         $committee = $this->requiredString($body, 'committee', 40);
         if ($committee instanceof ResponseInterface) {
             return $committee;
@@ -571,9 +682,10 @@ class Api extends BaseController
         $validEndDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDate) === 1
             && checkdate((int) substr($endDate, 5, 2), (int) substr($endDate, 8, 2), (int) substr($endDate, 0, 4));
 
+        $committeeKey = trim($committee) === 'Higher Executives' ? 'Executives' : trim($committee);
         if (!filter_var($officerEmail, FILTER_VALIDATE_EMAIL)
             || !str_ends_with($officerEmail, '@g.batstate-u.edu.ph')
-            || !in_array($committee, ['CommAIRS', 'CommCREL', 'CommFIMA', 'CommPROL', 'Higher Executives'], true)
+            || !in_array($committeeKey, daluyan_committee_keys(), true)
             || !$validStartDate || !$validEndDate || $startDate > $endDate) {
             return $this->jsonError('Email or leave dates are invalid.', 422);
         }
@@ -583,7 +695,6 @@ class Api extends BaseController
             return $this->jsonError('Officer was not found in the council account list.', 422);
         }
 
-        $committeeKey = $committee === 'Higher Executives' ? 'Executives' : $committee;
         if (!daluyan_user_has_assignment($officer, $committeeKey)) {
             return $this->jsonError('The selected officer is not assigned to that committee.', 422);
         }
@@ -622,6 +733,16 @@ class Api extends BaseController
         return $this->handleImport('leave');
     }
 
+    public function importEvents(): ResponseInterface
+    {
+        return $this->handleImport('events');
+    }
+
+    public function importFund(): ResponseInterface
+    {
+        return $this->handleImport('fund');
+    }
+
     private function handleImport(string $type): ResponseInterface
     {
         if (!$this->verifyCsrf()) {
@@ -633,18 +754,32 @@ class Api extends BaseController
         }
 
         try {
-            $user = daluyan_require_permission('reports.view_all');
+            if ($type === 'fund') {
+                // Fund requests belong to CommFIMA rather than to a committee, so
+                // the import is gated by the fund review rule instead of the
+                // reports permission the other mechanisms use.
+                $user = daluyan_current_user();
+                if ($user === null) {
+                    return $this->jsonError('Authentication required.', 401);
+                }
+                if (!daluyan_can_review_fund_requests($user)) {
+                    return $this->jsonError('You do not have permission to perform this action.', 403);
+                }
+            } else {
+                $user = daluyan_require_permission('reports.view_all');
+            }
         } catch (\Throwable) {
             return $this->jsonError('Authentication required.', 401);
         }
 
         $submitPermissions = [
-            'dtn'   => 'dtn.submit_any',
-            'duty'  => 'attendance.submit_any',
-            'leave' => 'leave.submit_any',
+            'dtn'    => 'dtn.submit_any',
+            'duty'   => 'attendance.submit_any',
+            'leave'  => 'leave.submit_any',
+            'events' => 'attendance.manage_events',
         ];
 
-        if (!daluyan_user_can($user, $submitPermissions[$type])) {
+        if ($type !== 'fund' && !daluyan_user_can($user, $submitPermissions[$type])) {
             return $this->jsonError('You do not have permission to perform this action.', 403);
         }
 

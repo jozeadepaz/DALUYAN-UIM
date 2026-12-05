@@ -22,6 +22,11 @@ class Filters extends BaseFilters
         'honeypot'      => \CodeIgniter\Filters\Honeypot::class,
         'invalidchars'  => \CodeIgniter\Filters\InvalidChars::class,
         'secureheaders' => \CodeIgniter\Filters\SecureHeaders::class,
+        'cors'          => \CodeIgniter\Filters\Cors::class,
+        // Required filters: these aliases must keep their framework-provided names.
+        'forcehttps'    => \CodeIgniter\Filters\ForceHTTPS::class,
+        'pagecache'     => \CodeIgniter\Filters\PageCache::class,
+        'performance'   => \CodeIgniter\Filters\PerformanceMetrics::class,
         'auth'          => AuthFilter::class,
         'executive'     => ExecutiveFilter::class,
         'guest'         => GuestFilter::class,

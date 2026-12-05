@@ -19,7 +19,7 @@ class GuestFilter implements FilterInterface
             return null;
         }
 
-        if (in_array($user['role'], ['adviser', 'executive'], true)) {
+        if (daluyan_is_executive_workspace_user($user)) {
             return redirect()->to('/executive/dashboard');
         }
 

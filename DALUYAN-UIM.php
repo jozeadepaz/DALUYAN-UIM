@@ -17,7 +17,7 @@ daluyan_session_start();
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="assets/css/brand.css">
+  <link rel="stylesheet" href="<?= base_url('assets/css/brand.css') ?>">
 
   <style>
     :root {
@@ -434,11 +434,11 @@ daluyan_session_start();
         <nav class="site-nav" aria-label="Primary">
           <a href="#leadership">Leadership</a>
           <a href="#directory">Directory</a>
-          <a href="council-services.php">Council services</a>
+          <a href="<?= base_url('council-services') ?>">Council services</a>
         </nav>
 
         <div class="nav-cta">
-          <a href="login.html" class="btn btn-primary">Login <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i></a>
+          <a href="<?= base_url('login') ?>" class="btn btn-primary">Login <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i></a>
           <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="mobile-nav">
             <i class="fa-solid fa-bars" id="menu-icon" aria-hidden="true"></i>
           </button>
@@ -448,8 +448,8 @@ daluyan_session_start();
       <div class="mobile-nav" id="mobile-nav">
         <a href="#leadership">Leadership</a>
         <a href="#directory">Committee Directory</a>
-        <a href="council-services.php">Council services</a>
-        <a href="login.html">Login</a>
+        <a href="<?= base_url('council-services') ?>">Council services</a>
+        <a href="<?= base_url('login') ?>">Login</a>
         <a href="http://www.batstate-u.edu.ph" target="_blank" rel="noopener">University site ↗</a>
       </div>
     </div>
@@ -473,7 +473,7 @@ daluyan_session_start();
               <strong>procurement logistics</strong>, and <strong>community linkages</strong> in one council register.
             </p>
             <div class="hero-actions">
-              <a href="login.html" class="btn btn-glass">Login with university account</a>
+              <a href="<?= base_url('login') ?>" class="btn btn-glass">Login with university account</a>
             </div>
           </div>
 
@@ -574,8 +574,8 @@ daluyan_session_start();
           <ul>
             <li><a href="#leadership">Leadership</a></li>
             <li><a href="#directory">Committee register</a></li>
-            <li><a href="council-services.php">Council services</a></li>
-            <li><a href="login.html">Login</a></li>
+            <li><a href="<?= base_url('council-services') ?>">Council services</a></li>
+            <li><a href="<?= base_url('login') ?>">Login</a></li>
             <li><a href="http://www.batstate-u.edu.ph" target="_blank" rel="noopener">University website <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></li>
           </ul>
         </div>
@@ -647,13 +647,12 @@ daluyan_session_start();
       const adviser = councilDatabase.find((person) => categoriesOf(person).includes('Adviser'));
       const executives = councilDatabase.filter((person) => categoriesOf(person).includes('Executives'));
 
-      const HIGHER_EXEC_ROLES = ['President', 'VPIA', 'VPEA'];
-      const higherExecs = executives.filter((person) =>
-        HIGHER_EXEC_ROLES.some((title) => person.role && person.role.includes(title))
-      );
-      const regularExecs = executives.filter((person) =>
-        !HIGHER_EXEC_ROLES.some((title) => person.role && person.role.includes(title))
-      );
+      // The 2026-2027 roster spells the vice presidencies out in full
+      // ("Vice President for Internal Affairs"), so match the position text
+      // instead of the old VPIA/VPEA abbreviations.
+      const isHigherExec = (person) => /president|vpia|vpea/i.test(String(person.role || ''));
+      const higherExecs = executives.filter(isHigherExec);
+      const regularExecs = executives.filter((person) => !isHigherExec(person));
 
       adviserEl.innerHTML = adviser
         ? `<span class="adviser-icon" aria-hidden="true"><i class="fa-solid ${escapeHtml(adviser.icon || 'fa-user-tie')}"></i></span>

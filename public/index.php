@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 use CodeIgniter\Boot;
 use Config\Paths;
@@ -57,4 +57,3 @@ $paths = new Paths();
 require $paths->systemDirectory . '/Boot.php';
 
 exit(Boot::bootWeb($paths));
-

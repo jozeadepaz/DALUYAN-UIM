@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace Config;
 
-use CodeIgniter\Config\Security as BaseSecurity;
+use CodeIgniter\Config\BaseConfig;
 
-class Security extends BaseSecurity
+class Security extends BaseConfig
 {
+    /**
+     * CSRF tokens are stored in the session because the API controllers
+     * validate the same token against $_SESSION['csrf'].
+     */
     public string $csrfProtection = 'session';
+
+    public bool $tokenRandomize = false;
 
     public string $tokenName = 'csrf_token';
 

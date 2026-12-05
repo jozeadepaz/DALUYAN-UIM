@@ -1,5 +1,10 @@
-<?php $this->extend('layouts/dashboard'); ?>
-<?php $this->section('content'); ?>
+<?php
+$this->extend('layouts/dashboard');
+$this->section('content');
+// Importing duty Excel is a register-wide write; keep the shortcut off the page
+// for reviewers who do not hold reports.view_all.
+$canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
+?>
 <div class="stack" data-attendance-page="approvals">
   <section class="hero">
     <div>
@@ -8,8 +13,10 @@
       <p class="muted">Verify attendance details before approving or rejecting submitted duty entries.</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <a href="<?= base_url('mechanism-tools?tool=duty') ?>" class="action-button"><i class="fa-solid fa-plus" aria-hidden="true"></i>Log duty entry</a>
-      <a href="<?= base_url('mechanism-tools?import=duty') ?>" class="action-button is-warm"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</a>
+      <button type="button" data-mechanism="duty" class="action-button"><i class="fa-solid fa-plus" aria-hidden="true"></i>Log duty entry</button>
+      <?php if ($canImportMechanisms): ?>
+      <button type="button" data-mechanism-import="duty" class="action-button is-warm"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</button>
+      <?php endif; ?>
     </div>
   </section>
 

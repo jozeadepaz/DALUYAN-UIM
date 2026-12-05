@@ -184,12 +184,17 @@ CREATE TABLE IF NOT EXISTS leave_requests (
   end_date DATE NOT NULL,
   reason TEXT NOT NULL,
   submitted_by BIGINT UNSIGNED NOT NULL,
+  reviewed_by BIGINT UNSIGNED NULL,
+  reviewed_at DATETIME NULL,
+  review_remarks TEXT NULL,
   status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_leave_status_created (status, created_at),
+  INDEX idx_leave_reviewer (reviewed_by),
   CONSTRAINT fk_leave_officer FOREIGN KEY (officer_id) REFERENCES users(id),
   CONSTRAINT fk_leave_committee FOREIGN KEY (committee_key) REFERENCES committees(committee_key),
-  CONSTRAINT fk_leave_submitter FOREIGN KEY (submitted_by) REFERENCES users(id)
+  CONSTRAINT fk_leave_submitter FOREIGN KEY (submitted_by) REFERENCES users(id),
+  CONSTRAINT fk_leave_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS login_attempts (
@@ -220,6 +225,8 @@ INSERT INTO permissions (permission_key, description) VALUES
   ('dtn.review', 'Review and release document tracking number requests'),
   ('dtn.submit_self', 'Submit a document tracking request for the signed-in user'),
   ('dtn.submit_any', 'Submit a document tracking request for any requester'),
+  ('leave.review', 'Approve or reject leave requests across all committees'),
+  ('leave.review_committee', 'Approve or reject leave requests filed under assigned committees'),
   ('leave.view_all', 'View leave requests across all committees'),
   ('leave.submit_self', 'Submit a leave request for the signed-in user'),
   ('leave.submit_any', 'Submit a leave request for any officer'),
@@ -237,6 +244,7 @@ INSERT INTO role_permissions (role_key, permission_key) VALUES
   ('adviser', 'dtn.submit_self'),
   ('adviser', 'dtn.submit_any'),
   ('adviser', 'leave.view_all'),
+  ('adviser', 'leave.review'),
   ('adviser', 'leave.submit_self'),
   ('adviser', 'leave.submit_any'),
   ('adviser', 'reports.view_all'),
@@ -250,9 +258,11 @@ INSERT INTO role_permissions (role_key, permission_key) VALUES
   ('executive', 'dtn.submit_self'),
   ('executive', 'dtn.submit_any'),
   ('executive', 'leave.view_all'),
+  ('executive', 'leave.review_committee'),
   ('executive', 'leave.submit_self'),
   ('executive', 'leave.submit_any'),
   ('executive', 'reports.view_all'),
+  ('higher_executive', 'leave.review'),
   ('officer', 'attendance.submit_self'),
   ('officer', 'dtn.submit_self'),
   ('officer', 'leave.submit_self')

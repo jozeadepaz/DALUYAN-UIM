@@ -1,4 +1,10 @@
-<?php $this->extend('layouts/dashboard'); $this->section('content'); ?>
+<?php
+$this->extend('layouts/dashboard');
+$this->section('content');
+// Duty Excel import rewrites register rows, so the shortcut only appears for
+// reports.view_all holders.
+$canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
+?>
 
 <div class="stack" data-attendance-page="attendance">
   <section class="hero">
@@ -8,8 +14,10 @@
       <p class="muted">Search database-backed event attendance and review shift details.</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <a href="<?= base_url('mechanism-tools?tool=duty') ?>" class="action-button"><i class="fa-solid fa-plus" aria-hidden="true"></i>Log duty entry</a>
-      <a href="<?= base_url('mechanism-tools?import=duty') ?>" class="action-button is-warm"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</a>
+      <button type="button" data-mechanism="duty" class="action-button"><i class="fa-solid fa-plus" aria-hidden="true"></i>Log duty entry</button>
+      <?php if ($canImportMechanisms): ?>
+      <button type="button" data-mechanism-import="duty" class="action-button is-warm"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</button>
+      <?php endif; ?>
     </div>
   </section>
 

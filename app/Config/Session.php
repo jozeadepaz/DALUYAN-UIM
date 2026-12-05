@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 namespace Config;
 
-use CodeIgniter\Config\Session as BaseSession;
+use CodeIgniter\Config\BaseConfig;
+use CodeIgniter\Session\Handlers\FileHandler;
 
-class Session extends BaseSession
+class Session extends BaseConfig
 {
-    public string $driver = 'CodeIgniter\Session\Handlers\FileHandler';
+    /**
+     * The session storage handler. FileHandler keeps session data inside
+     * writable/session so it stays outside the document root.
+     */
+    public string $driver = FileHandler::class;
 
+    /**
+     * Shared with the legacy database.php session bootstrap so both code
+     * paths read and write the same session.
+     */
     public string $cookieName = 'daluyan_session';
 
     public int $expiration = 0;
@@ -21,4 +30,10 @@ class Session extends BaseSession
     public int $timeToUpdate = 300;
 
     public bool $regenerateDestroy = false;
+
+    public ?string $DBGroup = null;
+
+    public int $lockRetryInterval = 100_000;
+
+    public int $lockMaxRetries = 300;
 }

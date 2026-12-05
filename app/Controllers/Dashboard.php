@@ -16,15 +16,12 @@ class Dashboard extends BaseController
 
         $user = daluyan_current_user();
         // Redirect executives/advisers to executive dashboard
-        if (in_array($user['role'], ['adviser', 'executive'], true)) {
+        if (daluyan_is_executive_workspace_user($user)) {
             return redirect()->to('/executive/dashboard');
         }
 
-        $csrfToken = htmlspecialchars((string) ($_SESSION['csrf'] ?? ''), ENT_QUOTES, 'UTF-8');
-
-        return view('pages/my_dashboard', [
-            'user'      => $user,
-            'csrfToken' => $csrfToken,
-        ]);
+        // The page reuses the account resolved above instead of looking the
+        // signed-in officer up a second time.
+        return view('pages/my_dashboard', ['user' => $user]);
     }
 }

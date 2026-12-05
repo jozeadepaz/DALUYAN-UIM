@@ -11,4 +11,5 @@ class Paths
     public string $writableDirectory = __DIR__ . '/../../writable';
     public string $testsDirectory = __DIR__ . '/../../vendor/codeigniter4/framework/tests';
     public string $viewDirectory = __DIR__ . '/../Views';
+    public string $envDirectory = __DIR__ . '/../../';
 }

@@ -45,8 +45,7 @@ class Auth extends BaseController
         $_SESSION['user'] = daluyan_safe_user($user);
         $_SESSION['csrf'] = bin2hex(random_bytes(32));
 
-        $role = (string) ($user['role'] ?? '');
-        if (in_array($role, ['adviser', 'executive'], true)) {
+        if (daluyan_is_executive_workspace_user($user)) {
             return redirect()->to('/executive/dashboard');
         }
 

@@ -1,12 +1,12 @@
 USE daluyan_uim;
 
 INSERT INTO committees (committee_key, full_title, tag_color, icon) VALUES
-  ('CommCAP', 'CommCAP', 'brandTeal', 'fa-palette'),
-  ('CommVIDTO', 'CommVIDTO', 'brandCyan', 'fa-photo-film'),
-  ('CommAACE', 'CommAACE', 'brandOrange', 'fa-graduation-cap'),
-  ('CommSSG', 'CommSSG', 'brandTeal', 'fa-people-group'),
-  ('CommDRRM', 'CommDRRM', 'brandOrange', 'fa-triangle-exclamation'),
-  ('CommSDG', 'CommSDG', 'brandTeal', 'fa-leaf')
+  ('CommCAP', 'Committee on Creative Arts and Publications', 'brandTeal', 'fa-palette'),
+  ('CommVIDTO', 'Committee on Video Documentation and Technical Operations', 'brandCyan', 'fa-photo-film'),
+  ('CommAACE', 'Committee on Academic Affairs, Culture, and Events', 'brandOrange', 'fa-calendar-days'),
+  ('CommSSG', 'Committee on Student Support and Grievances', 'brandAmber', 'fa-hand-holding-heart'),
+  ('CommDRRM', 'Committee on Disaster Risk Reduction and Management', 'brandOrange', 'fa-shield-halved'),
+  ('CommSDG', 'Committee on Sustainable Development Goals', 'brandTeal', 'fa-seedling')
 ON DUPLICATE KEY UPDATE full_title = VALUES(full_title), tag_color = VALUES(tag_color), icon = VALUES(icon);
 
 INSERT INTO permissions (permission_key, description)

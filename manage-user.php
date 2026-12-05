@@ -14,7 +14,6 @@ $name = trim($argv[3] ?? '');
 $role = strtolower(trim($argv[4] ?? ''));
 $committee = trim($argv[5] ?? '');
 $allowedRoles = ['adviser', 'executive', 'officer'];
-$allowedCommittees = ['Executives', 'CommAIRS', 'CommCREL', 'CommFIMA', 'CommPROL', 'Adviser'];
 
 function usage(): never
 {
@@ -31,6 +30,10 @@ if (!in_array($command, ['add', 'set-password', 'reset-password', 'disable'], tr
 }
 
 try {
+    // Committee keys come from the directory table so newly created committees
+    // are available without editing this script.
+    $allowedCommittees = array_column(daluyan_committee_options(), 'key');
+
     if ($command === 'disable') {
         $found = daluyan_disable_user($email);
         if (!$found) {

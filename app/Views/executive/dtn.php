@@ -1,27 +1,45 @@
 <?php $this->extend('layouts/dashboard'); ?>
 <?php $this->section('content'); ?>
+<?php
+$documentTypes = daluyan_dtn_document_types();
+// Importing DTN Excel writes into every committee's queue, so the shortcut
+// stays off the page for reviewers who do not hold reports.view_all.
+$canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
+?>
 <section class="hero">
   <div>
     <span class="eyebrow">Document tracking</span>
     <h1>DTN <span class="grad-brand">requests</span></h1>
-    <p class="muted">Review pending requests. Releasing a request assigns the next official DTN and notifies the requestor.</p>
+    <p class="muted">Review pending requests. Releasing a request assigns the next official DTN and notifies the requestor. Released and rejected requests are filed in the Archive.</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <?php if ($canImportMechanisms): ?>
+    <button type="button" data-mechanism-import="dtn" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Excel</button>
+    <?php endif ?>
+    <button type="button" data-mechanism="dtn" class="action-button is-warm"><i class="fa-solid fa-plus" aria-hidden="true"></i>Request DTN</button>
+    <a href="<?= base_url('executive/archive?type=dtn') ?>" class="action-button"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Open archive</a>
   </div>
 </section>
 
 <section class="stats" aria-label="DTN request summary">
-  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-inbox" aria-hidden="true"></i></span><div><div class="stat-label">Requests in list</div><div id="dtn-total" class="stat-value">--</div><div class="subtle">Latest requests returned by the service</div></div></article>
-  <article class="stat panel"><span class="stat-icon"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i></span><div><div class="stat-label">Pending review</div><div id="dtn-pending" class="stat-value">--</div><div class="subtle">Awaiting Secretariat action</div></div></article>
-  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-hashtag" aria-hidden="true"></i></span><div><div class="stat-label">DTNs released</div><div id="dtn-released" class="stat-value">--</div><div class="subtle">Official numbers issued</div></div></article>
+  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-inbox" aria-hidden="true"></i></span><div><div class="stat-label">Pending review</div><div id="dtn-pending" class="stat-value">--</div><div class="subtle">Awaiting Secretariat action</div></div></article>
+  <article class="stat panel"><span class="stat-icon"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i></span><div><div class="stat-label">Oldest wait</div><div id="dtn-oldest" class="stat-value">--</div><div class="subtle">Longest pending request</div></div></article>
+  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-hashtag" aria-hidden="true"></i></span><div><div class="stat-label">Released to date</div><div id="dtn-released" class="stat-value">--</div><div class="subtle">Filed in the Archive</div></div></article>
 </section>
 
 <section class="panel overflow-hidden">
   <div class="panel-head flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-    <div><h2 class="text-sm font-semibold">Request register & review queue</h2><p class="mt-1 text-[11px] text-slate-500">Review within 24 hours. Remarks are visible to the requestor. Rejections require a reason.</p></div>
-    <div class="grid w-full gap-2 sm:grid-cols-2 lg:max-w-3xl lg:grid-cols-[1fr_200px]">
+    <div><h2 class="text-sm font-semibold">Pending review queue</h2><p class="mt-1 text-[11px] text-slate-500">Released and rejected requests move to the Archive. Review within 24 hours. Remarks are visible to the requestor. Rejections require a reason.</p></div>
+    <div class="grid w-full gap-2 sm:grid-cols-2 lg:max-w-xl">
       <label class="sr-only" for="dtn-search">Search requests</label>
       <input id="dtn-search" class="field" type="search" placeholder="Search request, document, requestor...">
-      <label class="sr-only" for="dtn-status">Filter by status</label>
-      <select id="dtn-status" class="field"><option value="">All statuses</option><option value="pending">Pending</option><option value="released">Released</option><option value="rejected">Rejected</option></select>
+      <label class="sr-only" for="dtn-type">Filter by document type</label>
+      <select id="dtn-type" class="field">
+        <option value="">All document types</option>
+        <?php foreach ($documentTypes as $documentType): ?>
+        <option value="<?= esc($documentType) ?>"><?= esc($documentType) ?></option>
+        <?php endforeach ?>
+      </select>
     </div>
   </div>
   <div id="dtn-feedback" class="hidden mx-5 mb-4 rounded-lg px-4 py-3 text-xs" role="status" aria-live="polite"></div>
@@ -38,8 +56,9 @@
 </section>
 <script>
   let dtnRequests = [];
+  let dtnReleasedCount = 0;
   const dtnSearch = document.getElementById('dtn-search');
-  const dtnStatus = document.getElementById('dtn-status');
+  const dtnType   = document.getElementById('dtn-type');
   const dtnRows   = document.getElementById('dtn-rows');
   const dtnFeedback = document.getElementById('dtn-feedback');
 
@@ -51,24 +70,22 @@
   }
 
   function renderDtnRequests() {
-    const query  = dtnSearch.value.trim().toLowerCase();
-    const status = dtnStatus.value;
+    const query = dtnSearch.value.trim().toLowerCase();
+    const documentType = dtnType.value;
     const filtered = dtnRequests.filter(item => {
       const searchable = [item.code, item.assignedDtn, item.projectTitle, item.documentType, item.purpose,
         item.requestorName, item.requesterEmail, item.classification, item.position, item.status].join(' ').toLowerCase();
-      return (!query || searchable.includes(query)) && (!status || item.status === status);
+      return (!documentType || item.documentType === documentType)
+        && (!query || searchable.includes(query));
     });
     const rows = filtered.map(item => {
-      const statusClass = item.status === 'pending' ? ' is-pending' : item.status === 'released' ? ' is-complete' : '';
+      const statusClass = ' is-pending';
       const failedEmails = [];
       if (!item.confirmationSentAt) failedEmails.push('confirmation');
-      if (item.status === 'released' && !item.releaseSentAt) failedEmails.push('release');
-      if (item.status === 'rejected' && !item.rejectionSentAt) failedEmails.push('rejection');
       const notificationButtons = failedEmails.map(type =>
         `<button type="button" class="mt-2 mr-2 text-[10px] font-semibold text-brandCyan underline" data-dtn-notify="${type}" data-id="${item.id}">Retry ${type} email</button>`
       ).join('');
-      const reviewControl = item.status === 'pending'
-        ? `<div class="min-w-64 space-y-2">
+      const reviewControl = `<div class="min-w-64 space-y-2">
             <label class="sr-only" for="dtn-remarks-${item.id}">Secretariat remarks</label>
             <textarea id="dtn-remarks-${item.id}" data-dtn-remarks class="field min-h-20 w-full" maxlength="4000" placeholder="Optional release notes; required for rejection"></textarea>
             <div class="flex flex-wrap gap-2">
@@ -76,8 +93,7 @@
               <button type="button" class="action-button is-warm" data-dtn-decision="reject" data-id="${item.id}">Reject</button>
             </div>
             ${notificationButtons}
-          </div>`
-        : `<p class="max-w-xs whitespace-pre-wrap text-[10px] leading-relaxed text-slate-400">${window.execDashboardEscape(item.remarks || 'No remarks.')}</p>${notificationButtons}`;
+          </div>`;
       return `<tr>
         <td><strong class="font-mono text-brandCyan">${window.execDashboardEscape(item.code)}</strong>
           ${item.assignedDtn ? `<span class="mt-1 block font-mono text-xs font-semibold text-emerald-300">${window.execDashboardEscape(item.assignedDtn)}</span>` : '<span class="mt-1 block text-[10px] text-slate-500">DTN not yet assigned</span>'}</td>
@@ -92,23 +108,29 @@
         <td>${reviewControl}</td>
       </tr>`;
     }).join('');
-    dtnRows.innerHTML = rows || '<tr><td class="empty-state" colspan="6">No requests match these filters.</td></tr>';
-    document.getElementById('dtn-result-count').textContent = `Showing ${filtered.length} of ${dtnRequests.length} requests`;
-    document.getElementById('dtn-total').textContent = dtnRequests.length;
-    document.getElementById('dtn-pending').textContent = dtnRequests.filter(i => i.status === 'pending').length;
-    document.getElementById('dtn-released').textContent = dtnRequests.filter(i => i.status === 'released').length;
-    document.getElementById('sidebar-dtn-count').textContent = dtnRequests.filter(i => i.status === 'pending').length;
+    dtnRows.innerHTML = rows || '<tr><td class="empty-state" colspan="6">No pending requests match this search.</td></tr>';
+    document.getElementById('dtn-result-count').textContent = `Showing ${filtered.length} of ${dtnRequests.length} pending requests`;
+    document.getElementById('dtn-pending').textContent = dtnRequests.length;
+    const oldestWait = dtnRequests.reduce((max, item) => {
+      const timestamp = Date.parse(String(item.createdAt).replace(' ', 'T') + 'Z');
+      if (Number.isNaN(timestamp)) return max;
+      return Math.max(max, Math.floor((Date.now() - timestamp) / 86400000));
+    }, 0);
+    document.getElementById('dtn-oldest').textContent = dtnRequests.length ? oldestWait + 'd' : '—';
+    document.getElementById('dtn-released').textContent = dtnReleasedCount;
+    document.getElementById('sidebar-dtn-count').textContent = dtnRequests.length;
   }
 
   async function loadDtnRequests() {
-    const { requests } = await window.execDashboardRequest('dtn-requests');
+    const { requests, releasedCount } = await window.execDashboardRequest('dtn-requests');
     dtnRequests = requests;
+    dtnReleasedCount = releasedCount ?? 0;
     renderDtnRequests();
     document.getElementById('dashboard-status').classList.add('hidden');
   }
 
   dtnSearch.addEventListener('input', renderDtnRequests);
-  dtnStatus.addEventListener('change', renderDtnRequests);
+  dtnType.addEventListener('change', renderDtnRequests);
   dtnRows.addEventListener('click', async event => {
     const decisionButton = event.target.closest('[data-dtn-decision]');
     const notificationButton = event.target.closest('[data-dtn-notify]');

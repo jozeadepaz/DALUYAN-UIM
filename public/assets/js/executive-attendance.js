@@ -9,6 +9,10 @@
   const attendanceExport = byId('attendance-export');
   const eventModal = byId('event-modal');
   const eventForm = byId('event-form');
+  const eventImportModal = byId('event-import-modal');
+  const eventImportForm = byId('event-import-form');
+  // Column names double as the workbook headers of the downloadable template.
+  const eventImportColumns = ['eventName', 'eventDate', 'venue'];
   const dutyLabels = { check_in: 'Check-in', check_out: 'Check-out', on_call: 'On-call' };
   const attendanceStatusLabels = { checked_in: 'Checked in', complete: 'Complete', on_call: 'On call' };
   const pageParameters = new URLSearchParams(window.location.search);
@@ -157,6 +161,108 @@
       errorBox.classList.remove('hidden');
     } finally {
       saveButton.disabled = false;
+    }
+  }
+
+  function setEventImportFeedback(message, isError = false) {
+    const feedback = byId('event-import-feedback');
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.className = isError
+      ? 'rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200'
+      : 'rounded-lg border border-emerald-400/20 bg-emerald-400/5 px-3 py-2 text-xs text-emerald-200';
+  }
+
+  function openEventImport() {
+    if (!eventImportModal || !eventImportForm) return;
+    eventImportForm.reset();
+    const feedback = byId('event-import-feedback');
+    if (feedback) {
+      feedback.textContent = '';
+      feedback.classList.add('hidden');
+    }
+    eventImportModal.classList.remove('hidden');
+    eventImportModal.classList.add('flex');
+    byId('event-import-file')?.focus();
+  }
+
+  function closeEventImport() {
+    if (!eventImportModal) return;
+    eventImportModal.classList.add('hidden');
+    eventImportModal.classList.remove('flex');
+  }
+
+  function downloadEventTemplate() {
+    if (!window.XLSX) {
+      setEventImportFeedback('Excel support is unavailable. Refresh the page and try again.', true);
+      return;
+    }
+    try {
+      const workbook = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(workbook, window.XLSX.utils.aoa_to_sheet([eventImportColumns]), 'Events');
+      window.XLSX.writeFile(workbook, 'daluyan-events-import-template.xlsx');
+    } catch (error) {
+      setEventImportFeedback(error.message || 'The Excel template could not be created.', true);
+    }
+  }
+
+  // Excel keeps a typed date as a serial number while the API reads
+  // YYYY-MM-DD, so serial cells are converted and text cells are trimmed.
+  function eventImportCellValue(column, value) {
+    if (typeof value === 'number' && column === 'eventDate') {
+      const date = window.XLSX.SSF.parse_date_code(value);
+      if (!date) return String(value);
+      const pad = part => String(part).padStart(2, '0');
+      return `${date.y}-${pad(date.m)}-${pad(date.d)}`;
+    }
+    return String(value ?? '').trim();
+  }
+
+  async function importEventsFile(event) {
+    event.preventDefault();
+    const submitButton = byId('event-import-submit');
+    const file = byId('event-import-file')?.files[0];
+    const feedback = byId('event-import-feedback');
+    if (feedback) feedback.classList.remove('hidden');
+    if (submitButton) submitButton.disabled = true;
+    try {
+      if (!window.XLSX) throw new Error('Excel support is unavailable. Refresh the page and try again.');
+      if (!file) throw new Error('Choose an Excel file to import.');
+      if (file.size > 5242880) throw new Error('Excel files must be 5 MB or smaller.');
+      const workbook = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      if (!sheet) throw new Error('The workbook has no worksheets.');
+      const range = sheet['!ref'] ? window.XLSX.utils.decode_range(sheet['!ref']) : null;
+      if (!range) throw new Error('The first worksheet is empty.');
+      if (range.e.r - range.s.r > 100) throw new Error('Import up to 100 data rows per file.');
+      const data = window.XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' });
+      if (data.length < 2) throw new Error('The first worksheet must contain headers and at least one data row.');
+      const headers = data[0].map(value => String(value ?? '').trim().toLowerCase());
+      if (new Set(headers.filter(Boolean)).size !== headers.filter(Boolean).length) {
+        throw new Error('The first worksheet contains duplicate column headers.');
+      }
+      const positions = new Map(headers.map((header, index) => [header, index]));
+      const missing = eventImportColumns.filter(column => !positions.has(column.toLowerCase()));
+      if (missing.length) throw new Error(`Missing required columns: ${missing.join(', ')}.`);
+      const rows = data.slice(1)
+        .filter(cells => cells.some(value => String(value ?? '').trim() !== ''))
+        .map(cells => Object.fromEntries(eventImportColumns.map(column => [
+          column,
+          eventImportCellValue(column, cells[positions.get(column.toLowerCase())])
+        ])));
+      if (!rows.length) throw new Error('The worksheet has no data rows to import.');
+      if (rows.length > 100) throw new Error('Import up to 100 data rows per file.');
+      const result = await window.execDashboardRequest('import-events', {
+        method: 'POST',
+        body: JSON.stringify({ rows })
+      });
+      setEventImportFeedback(`Imported ${result.import.imported} events successfully.`);
+      await loadTracker().catch(() => {});
+      window.setTimeout(closeEventImport, 900);
+    } catch (error) {
+      setEventImportFeedback(error.message || 'The import could not be completed.', true);
+    } finally {
+      if (submitButton) submitButton.disabled = false;
     }
   }
 
@@ -339,6 +445,8 @@
       }
       const createEventButton = byId('create-event');
       if (createEventButton) createEventButton.disabled = false;
+      const importEventsButton = byId('import-events');
+      if (importEventsButton) importEventsButton.disabled = false;
       setText('sidebar-dtn-count', stats.dtnRequests);
       setText('sidebar-attendance-count', pendingApprovals.length);
       setText('attendance-total', stats.attendanceEntries);
@@ -359,6 +467,8 @@
       window.execDashboardShowStatus(message);
       const createEventButton = byId('create-event');
       if (createEventButton) createEventButton.disabled = true;
+      const importEventsButton = byId('import-events');
+      if (importEventsButton) importEventsButton.disabled = true;
       renderUnavailable(message);
       setText('attendance-count', 'Attendance data unavailable');
       setText('event-count', 'Event data unavailable');
@@ -396,6 +506,17 @@
   if (attendanceExport) attendanceExport.addEventListener('click', exportAttendanceRecords);
   if (byId('event-search')) byId('event-search').addEventListener('input', renderEvents);
   if (byId('create-event')) byId('create-event').addEventListener('click', () => openEventModal());
+  if (byId('import-events')) byId('import-events').addEventListener('click', openEventImport);
+  if (eventImportForm) eventImportForm.addEventListener('submit', importEventsFile);
+  if (byId('event-import-template')) byId('event-import-template').addEventListener('click', downloadEventTemplate);
+  if (eventImportModal) {
+    eventImportModal.addEventListener('click', event => {
+      if (event.target === eventImportModal || event.target.closest('[data-close-event-import]')) closeEventImport();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !eventImportModal.classList.contains('hidden')) closeEventImport();
+    });
+  }
   if (byId('event-grid')) {
     byId('event-grid').addEventListener('click', event => {
       const button = event.target.closest('button[data-event-edit]');

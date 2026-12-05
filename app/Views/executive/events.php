@@ -1,5 +1,7 @@
 <?php $this->extend('layouts/dashboard'); $this->section('content'); ?>
 
+<?php $canManageEvents = daluyan_user_can($user, 'attendance.manage_events'); ?>
+
 <div class="stack" data-attendance-page="events">
   <section class="hero">
     <div>
@@ -7,7 +9,12 @@
       <h1>Manage <span class="grad-brand">events</span></h1>
       <p class="muted">Create event schedules and review attendance.</p>
     </div>
-    <button id="create-event" type="button" class="action-button is-warm" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i>Create event</button>
+    <div class="flex flex-wrap items-center gap-2">
+      <?php if ($canManageEvents): ?>
+        <button id="import-events" type="button" class="action-button" disabled><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Excel</button>
+      <?php endif; ?>
+      <button id="create-event" type="button" class="action-button is-warm" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i>Create event</button>
+    </div>
   </section>
 
   <div id="event-form-error" class="hidden rounded-xl border border-rose-400/20 bg-rose-400/5 px-4 py-3 text-xs text-rose-200" role="alert"></div>
@@ -51,7 +58,32 @@
       </form>
     </div>
   </div>
+
+  <?php if ($canManageEvents): ?>
+  <div id="event-import-modal" class="hidden fixed inset-0 z-[100] items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="event-import-title">
+    <div class="panel event-modal-panel w-full max-w-xl overflow-hidden">
+      <div class="panel-head flex items-center justify-between gap-4">
+        <div><span class="eyebrow">Excel data import</span><h2 id="event-import-title" class="mt-2 text-base font-semibold">Import events</h2></div>
+        <button type="button" class="action-button" data-close-event-import aria-label="Close import form"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <form id="event-import-form" class="grid gap-4 p-5">
+        <p class="text-xs leading-relaxed text-slate-400">Choose an Excel workbook with a header row on its first worksheet. The file is parsed in your browser and every row is validated before any event is saved. A name that already exists in your event access scope has its date and venue updated, so a corrected file can be imported again.</p>
+        <label class="period-control">Excel file
+          <input id="event-import-file" class="field" type="file" accept=".xlsx,.xls" required>
+        </label>
+        <p class="text-[10px] leading-relaxed text-slate-500">Required columns: eventName, eventDate, venue. Use YYYY-MM-DD for eventDate; real Excel dates are converted automatically. Up to 100 rows per file.</p>
+        <div id="event-import-feedback" class="hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
+        <div class="flex flex-wrap justify-end gap-2">
+          <button id="event-import-template" type="button" class="action-button"><i class="fa-solid fa-download" aria-hidden="true"></i>Download template</button>
+          <button type="button" class="action-button" data-close-event-import>Cancel</button>
+          <button id="event-import-submit" type="submit" class="action-button is-warm"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import events</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <?php endif; ?>
 </div>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="<?= base_url('assets/js/executive-attendance.js') ?>"></script>
 
 <?= $this->endSection() ?>

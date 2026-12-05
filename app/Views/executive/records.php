@@ -1,5 +1,13 @@
 <?php $this->extend('layouts/dashboard'); $this->section('content'); ?>
 
+<?php
+// The activity register is the only listing outside the Archive that keeps
+// decided requests, so advisers and higher executives see who approved each
+// one and when.
+$roleKey = (string) ($user['role'] ?? '');
+$showApprover = in_array($roleKey, ['adviser', 'higher_executive'], true);
+?>
+
 <section class="hero">
   <div>
     <span class="eyebrow">Operations archive</span>
@@ -28,13 +36,14 @@
   </div>
   <div class="table-shell">
     <table>
-      <thead><tr><th>Record type</th><th>Reference / officer</th><th>Details</th><th>Committee</th><th>Status</th><th>Date</th></tr></thead>
-      <tbody id="records-rows"><tr><td class="empty-state" colspan="6">Loading records...</td></tr></tbody>
+      <thead><tr><th>Record type</th><th>Reference / officer</th><th>Details</th><th>Committee</th><th>Status</th><?php if ($showApprover): ?><th>Approved by</th><?php endif; ?><th>Date</th></tr></thead>
+      <tbody id="records-rows"><tr><td class="empty-state" colspan="<?= $showApprover ? 7 : 6 ?>">Loading records...</td></tr></tbody>
     </table>
   </div>
   <div id="records-result-count" class="border-t border-white/5 px-5 py-3 text-[10px] text-slate-500">Loading records...</div>
 </section>
 <script>
+  const showApprover = <?= $showApprover ? 'true' : 'false' ?>;
   let activityRecords = [];
   const recordsSearch = document.getElementById('records-search');
   const recordsType = document.getElementById('records-type');
@@ -70,10 +79,11 @@
         <td class="max-w-xl whitespace-normal">${window.execDashboardEscape(item.detail)}</td>
         <td>${window.execDashboardEscape(item.committee || '—')}</td>
         <td><span class="status-tag${statusClass}">${window.execDashboardEscape(status.replaceAll('_', ' '))}</span></td>
+        ${showApprover ? `<td class="whitespace-nowrap"><span class="block">${window.execDashboardEscape(item.reviewer || '—')}</span><span class="mt-1 block text-[10px] text-slate-500">${item.decidedAt ? window.execDashboardDate(item.decidedAt) : '—'}</span></td>` : ''}
         <td class="whitespace-nowrap">${window.execDashboardDate(item.createdAt)}</td>
       </tr>`;
     }).join('');
-    document.getElementById('records-rows').innerHTML = rows || '<tr><td class="empty-state" colspan="6">No records match these filters.</td></tr>';
+    document.getElementById('records-rows').innerHTML = rows || `<tr><td class="empty-state" colspan="${showApprover ? 7 : 6}">No records match these filters.</td></tr>`;
     document.getElementById('records-result-count').textContent = `Showing ${filtered.length} of ${activityRecords.length} records`;
   }
 
@@ -89,7 +99,8 @@
     ]);
     document.getElementById('sidebar-dtn-count').textContent = stats.dtnRequests;
     document.getElementById('sidebar-attendance-count').textContent = stats.attendanceApprovals.length;
-    document.getElementById('sidebar-fund-request-count').textContent = stats.pendingFundRequests ?? 0;
+    const fundBadge = document.getElementById('sidebar-fund-request-count');
+    if (fundBadge) fundBadge.textContent = stats.pendingFundRequests ?? 0;
     document.getElementById('records-total').textContent = activityRecords.length;
     document.getElementById('records-attendance').textContent = activityRecords.filter(item => item.type === 'Attendance').length;
     document.getElementById('records-requests').textContent = activityRecords.filter(item => item.type !== 'Attendance').length;

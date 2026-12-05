@@ -7,8 +7,10 @@ daluyan_session_start();
 header('Cache-Control: no-store, private');
 header('X-Content-Type-Options: nosniff');
 
-$currentUser = daluyan_current_user();
-$csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
+// Dashboard::index already resolved the signed-in account for its executive
+// redirect, so the page reuses it instead of looking the officer up again. The
+// fallback keeps the page working if it is ever included without view data.
+$currentUser = isset($user) && is_array($user) ? $user : daluyan_current_user();
 ?>
 <!DOCTYPE html>
 <html lang="en" class="dark">
@@ -113,7 +115,7 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
     .submit-warm { border: 1px solid transparent; background: linear-gradient(135deg,var(--orange),var(--amber)); color: #111827; }
     .submit:hover, .submit-warm:hover { filter: brightness(1.08); }
     .notice { min-height: 1rem; margin: 0; color: #a7f3d0; font-size: .65rem; }
-    .adviser-link { margin: 1.1rem 1.2rem; }
+    .tool-row { display: flex; flex-wrap: wrap; gap: .6rem; }
     footer { padding: 0 0 1.5rem; color: var(--muted-dim); font-size: .58rem; letter-spacing: .06em; text-align: center; }
     @media (max-width: 620px) {
       .wrap { width: min(100% - 1.5rem, 1200px); }
@@ -150,7 +152,9 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
       </nav>
       <p class="dashboard-sidebar-label mt-8">System</p>
       <nav class="dashboard-sidebar-nav">
-        <a class="dashboard-sidebar-link" href="mechanism-tools.html"><i class="fa-solid fa-sitemap" aria-hidden="true"></i>Mechanism tools</a>
+        <?php if (is_array($currentUser) && daluyan_can_review_fund_requests($currentUser)): ?>
+        <a class="dashboard-sidebar-link" href="executive/fund-requests"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i>Fund requests</a>
+        <?php endif ?>
       </nav>
       <div class="dashboard-sidebar-help">
         <strong><i class="fa-solid fa-circle-info mr-2" aria-hidden="true"></i>Your workspace</strong>
@@ -193,6 +197,18 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
       <article class="stat"><span class="stat-icon"><i class="fa-solid fa-hashtag" aria-hidden="true"></i></span><div><div class="stat-label">DTN requests in view</div><div id="dtn-count" class="stat-value">--</div></div></article>
     </section>
 
+    <section class="panel">
+      <div class="panel-head"><span class="panel-icon"><i class="fa-solid fa-sitemap" aria-hidden="true"></i></span><div><h2>Mechanism tools</h2><p>File a form here instead of leaving the dashboard.</p></div></div>
+      <div class="panel-body">
+        <div class="tool-row">
+          <button class="button submit-warm" type="button" data-mechanism="dtn"><i class="fa-solid fa-hashtag" aria-hidden="true"></i> Request DTN</button>
+          <button class="button" type="button" data-mechanism="duty"><i class="fa-solid fa-user-clock" aria-hidden="true"></i> Log attendance</button>
+          <button class="button" type="button" data-mechanism="leave"><i class="fa-solid fa-file-signature" aria-hidden="true"></i> File leave</button>
+          <button class="button" type="button" data-mechanism="fund"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> Submit fund request</button>
+        </div>
+      </div>
+    </section>
+
     <section id="attendance-overview" class="panel scroll-mt-24">
       <div class="panel-head"><span class="panel-icon"><i class="fa-solid fa-user-clock" aria-hidden="true"></i></span><div><h2>Attendance overview & report</h2><p>Latest attendance records in your access scope.</p></div></div>
       <div id="attendance-table" class="table-wrap"><p class="empty"><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> Loading attendance...</p></div>
@@ -204,7 +220,7 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
     </section>
 
     <section id="leave-section" class="panel" hidden>
-      <div class="panel-head flex flex-wrap items-center justify-between gap-3"><div class="flex items-center gap-3"><span class="panel-icon"><i class="fa-solid fa-file-signature" aria-hidden="true"></i></span><div><h2>Leave of absence requests</h2><p>Leave requests in your access scope.</p></div></div><a href="mechanism-tools.html?tool=leave" class="button submit-warm"><i class="fa-solid fa-plus" aria-hidden="true"></i> File Leave Request</a></div>
+      <div class="panel-head flex flex-wrap items-center justify-between gap-3"><div class="flex items-center gap-3"><span class="panel-icon"><i class="fa-solid fa-file-signature" aria-hidden="true"></i></span><div><h2>Leave of absence requests</h2><p>Leave requests in your access scope.</p></div></div><button class="button submit-warm" type="button" data-mechanism="leave"><i class="fa-solid fa-plus" aria-hidden="true"></i> File Leave Request</button></div>
       <div id="leave-table" class="table-wrap"><p class="empty"><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> Loading leave requests...</p></div>
     </section>
 
@@ -232,19 +248,17 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
       </div>
     </section>
 
-    <section id="adviser-tools" class="panel" hidden>
-      <div class="panel-head"><span class="panel-icon"><i class="fa-solid fa-user-shield" aria-hidden="true"></i></span><div><h2>Adviser operations</h2><p>Open the full set of council workflows and reports.</p></div></div>
-      <div class="panel-body"><a class="button submit" href="mechanism-tools.html"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Open all mechanism tools</a></div>
-    </section>
-
   </main>
   <footer class="dashboard-content">Supreme Student Council · ARASOF-Nasugbu · Unified Internal Mechanism</footer>
     </div>
   </div>
   </div>
+  <?= view('partials/mechanism_dialogs', ['user' => $currentUser]) ?>
   <script>
-    const csrfToken = <?= json_encode((string) $_SESSION['csrf'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-    const currentUser = <?= json_encode(daluyan_current_user(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    // The partial above defines window.execDashboardRequest, the single fetch
+    // helper this page and the dialogs both use.
+    const currentUser = <?= json_encode($currentUser, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const request = window.execDashboardRequest;
     const reportPeriod = document.getElementById('report-period');
     const dashboardSidebar = document.getElementById('dashboard-sidebar');
     const dashboardMenu = document.getElementById('dashboard-menu');
@@ -272,33 +286,6 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
       if (!value) return '—';
       const date = new Date(String(value).replace(' ', 'T') + (String(value).includes('Z') ? '' : 'Z'));
       return Number.isNaN(date.getTime()) ? escapeHtml(value) : escapeHtml(date.toLocaleString());
-    }
-
-    async function request(action, options = {}, query = '') {
-      if (window.location.protocol === 'file:') {
-        throw new Error('Open DALUYAN through its PHP server to load dashboard data; file-based previews cannot access the API.');
-      }
-      const response = await fetch(`/api/${encodeURIComponent(action)}${query.replace(/^&/, '?')}`, {
-        credentials: 'same-origin',
-        ...options,
-        headers: { ...(options.headers || {}), ...(options.method === 'POST' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken } : {}) }
-      });
-      const contentType = response.headers.get('Content-Type') || '';
-      if (!contentType.toLowerCase().includes('application/json')) {
-        throw new Error('The dashboard service returned an unexpected response. Open DALUYAN through its PHP server.');
-      }
-      let data;
-      try {
-        data = await response.json();
-      } catch {
-        throw new Error('The dashboard service returned invalid JSON.');
-      }
-      if (response.status === 401) {
-        window.location.replace('login.html');
-        throw new Error('Your session has ended. Log in again.');
-      }
-      if (!response.ok) throw new Error(data.error || 'Unable to load dashboard data.');
-      return data;
     }
 
     function renderTable(container, headers, rows, emptyMessage) {
@@ -336,18 +323,18 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
         workspace.dtnRequests.map(item => `<tr><td>${escapeHtml(item.code)}${item.assignedDtn ? `<br><strong class="font-mono text-emerald-300">${escapeHtml(item.assignedDtn)}</strong>` : ''}</td><td>${escapeHtml(item.documentType)}<br><span class="subtle">${escapeHtml(item.projectTitle)}</span></td><td>${escapeHtml(item.requestorName)}<br><span class="subtle">${escapeHtml(item.requesterEmail)}</span></td><td>${escapeHtml(item.classification)}${item.position ? `<br><span class="subtle">${escapeHtml(item.position)}</span>` : ''}</td><td>${statusBadge(item.status)}</td><td>${formatDate(item.createdAt)}</td></tr>`),
         'No DTN requests are available in your access scope.');
 
-      const canViewLeave = currentUser.role === 'adviser' || workspace.scope.canManageCommAirs;
-      document.getElementById('leave-section').hidden = !canViewLeave;
-      document.getElementById('leave-nav-link').hidden = !canViewLeave;
-      document.getElementById('adviser-tools').hidden = currentUser.role !== 'adviser';
-      if (canViewLeave) {
+      // Advisers are routed to the executive dashboard, so leave access and the
+      // CommAIRS tools both follow the same committee scope flag.
+      const canManageCommAirs = workspace.scope.canManageCommAirs;
+      document.getElementById('leave-section').hidden = !canManageCommAirs;
+      document.getElementById('leave-nav-link').hidden = !canManageCommAirs;
+      if (canManageCommAirs) {
         renderTable(document.getElementById('leave-table'),
           ['Officer', 'Committee', 'Dates', 'Reason', 'Status', 'Submitted'],
           workspace.leaveRequests.map(item => `<tr><td>${escapeHtml(item.name)}<br><span class="subtle">${escapeHtml(item.email)}</span></td><td>${escapeHtml(item.committee)}</td><td>${escapeHtml(item.startDate)} – ${escapeHtml(item.endDate)}</td><td>${escapeHtml(item.reason)}</td><td>${statusBadge(item.status)}</td><td>${formatDate(item.createdAt)}</td></tr>`),
           'No leave requests are available in your access scope.');
       }
 
-      const canManageCommAirs = workspace.scope.canManageCommAirs;
       document.getElementById('comm-airs-tools').hidden = !canManageCommAirs;
       if (canManageCommAirs) {
         const officers = workspace.commAirsMembers;
@@ -357,6 +344,10 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
           select.innerHTML = `<option value="">${placeholder}</option>${officers.map(member => `<option value="${escapeHtml(member.email)}">${escapeHtml(member.name)} — ${escapeHtml(member.position)}</option>`).join('')}`;
           select.disabled = noOfficers;
           select.closest('form').querySelector('button[type="submit"]').disabled = noOfficers;
+          // Filing for yourself is the common case, so start on the signed-in
+          // officer when they appear in the list.
+          const self = officers.find(member => String(member.email).toLowerCase() === String(currentUser.email).toLowerCase());
+          if (self) select.value = self.email;
         }
       }
     }
@@ -418,8 +409,8 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
     reportPeriod.addEventListener('change', loadWorkspace);
     document.getElementById('sign-out').addEventListener('click', async () => {
       try {
-        await request('logout', { method: 'POST' });
-        window.location.replace('login.html');
+        await request('logout', { method: 'POST', body: JSON.stringify({}) });
+        window.location.replace('<?= base_url('login') ?>');
       } catch (error) {
         const dashboardStatus = document.getElementById('dashboard-status');
         dashboardStatus.textContent = error.message || 'Unable to log out.';

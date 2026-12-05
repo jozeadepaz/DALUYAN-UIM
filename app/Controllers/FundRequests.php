@@ -28,8 +28,7 @@ class FundRequests extends BaseController
 
     private function mayReview(array $user): bool
     {
-        return in_array($user['role'] ?? '', ['adviser', 'executive'], true)
-            || in_array('CommFIMA', $user['assignments'] ?? [], true);
+        return daluyan_can_review_fund_requests($user);
     }
 
     private function notify(array $request, string $kind): bool
@@ -170,9 +169,21 @@ class FundRequests extends BaseController
         if (!$this->mayReview($user)) {
             return $this->response->setStatusCode(403)->setBody('CommFIMA access is required.');
         }
-        $requests = $db->query('SELECT * FROM fund_requests ORDER BY (status = \'pending\') DESC, created_at DESC LIMIT 300')->fetchAll(PDO::FETCH_ASSOC);
+        // Released and rejected requests are filed in the Archive, so the review
+        // page only lists requests that still need a decision.
+        $requests = $db->query("SELECT * FROM fund_requests WHERE status = 'pending' ORDER BY created_at ASC, id ASC LIMIT 300")->fetchAll(PDO::FETCH_ASSOC);
+        $counts = ['pending' => 0, 'released' => 0, 'rejected' => 0];
+        $totalAmount = 0.0;
+        foreach ($db->query('SELECT status, COUNT(*) AS total, COALESCE(SUM(total_amount), 0) AS amount FROM fund_requests GROUP BY status')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $statusKey = (string) $row['status'];
+            if (isset($counts[$statusKey])) {
+                $counts[$statusKey] = (int) $row['total'];
+            }
+            $totalAmount += (float) $row['amount'];
+        }
         return view('executive/fund_requests', [
             'user' => $user, 'requests' => $requests,
+            'counts' => $counts, 'totalAmount' => $totalAmount,
             'activePage' => 'fund-requests', 'title' => 'Fund requests', 'headerTitle' => 'Fund request review',
             'csrfToken' => htmlspecialchars((string) ($_SESSION['csrf'] ?? ''), ENT_QUOTES, 'UTF-8'),
         ]);

@@ -18,10 +18,12 @@ class ExecutiveFilter implements FilterInterface
         if (!$user) {
             return redirect()->to('/login');
         }
-        if (!in_array($user['role'], ['adviser', 'executive'], true)) {
+        if (!daluyan_is_executive_workspace_user($user)) {
             $path = trim($request->getUri()->getPath(), '/');
+            // Finance Officers and CommFIMA members reach the fund review queue
+            // even though the rest of /executive/* stays closed to them.
             $isFundQueue = str_starts_with($path, 'executive/fund-requests');
-            if (!$isFundQueue || !in_array('CommFIMA', $user['assignments'] ?? [], true)) {
+            if (!$isFundQueue || !daluyan_can_review_fund_requests($user)) {
                 return redirect()->to('/my-dashboard');
             }
         }

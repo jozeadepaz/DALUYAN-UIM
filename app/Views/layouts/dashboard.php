@@ -3,22 +3,33 @@
  * Executive dashboard layout shell.
  *
  * Variables expected from Executive controller:
- *   $user        â€” current user array
- *   $csrfToken   â€” escaped CSRF token string
- *   $activePage  â€” current page key (string)
- *   $title       â€” page <title> suffix
- *   $headerTitle â€” breadcrumb text in header
- *   $safeRole    â€” ucfirst role, already escaped
+ *   $user        — current user array
+ *   $csrfToken   — escaped CSRF token string
+ *   $activePage  — current page key (string)
+ *   $title       — page <title> suffix
+ *   $headerTitle — breadcrumb text in header
+ *   $safeRole    — ucfirst role, already escaped
  *
  * Page content is injected via renderSection('content').
  */
 
 $safeTitle       = esc($title ?? 'Dashboard');
 $safeHeaderTitle = esc($headerTitle ?? 'Dashboard');
-$safeRole        = esc(ucfirst((string) ($user['role'] ?? 'officer')));
+$roleKey         = (string) ($user['role'] ?? 'officer');
+$roleLabels      = [
+    'adviser'           => 'Adviser',
+    'executive'         => 'Executive',
+    'higher_executive'  => 'Higher Executive',
+    'committee_head'    => 'Committee Head',
+    'committee_co_head' => 'Committee Co-Head',
+    'committee_member'  => 'Committee Member',
+    'governor'          => 'Governor',
+    'officer'           => 'Council Officer',
+];
+$safeRole        = esc($roleLabels[$roleKey] ?? ucfirst(str_replace('_', ' ', $roleKey)));
 $csrfJson        = json_encode((string) ($csrfToken ?? ''), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
-$hasFullDashboard = in_array($user['role'] ?? '', ['adviser', 'executive'], true);
+$hasFullDashboard = daluyan_is_executive_workspace_user($user);
 
 $attendancePages = [
     ['attendance', 'executive/attendance', 'Attendance',       'fa-clipboard-user'],
@@ -27,19 +38,39 @@ $attendancePages = [
     ['approvals',  'executive/approvals',  'Pending approvals','fa-user-check'],
 ];
 
+$canReviewFundRequests = daluyan_can_review_fund_requests($user);
+
 $navigation = $hasFullDashboard ? [
-    ['overview',    'executive/dashboard',  'Dashboard',         'fa-chart-pie',      null],
-    ['dtn',         'executive/dtn',        'DTN requests',      'fa-hashtag',        'sidebar-dtn-count'],
-    ['approvals',   'executive/approvals',  'Attendance',        'fa-user-clock',     'sidebar-attendance-count'],
-    ['committees',  'executive/committees', 'Committees',        'fa-people-group',   null],
-    ['leave',       'executive/leave',      'Leave of absence',  'fa-file-signature', null],
-    ['records',     'executive/records',    'Recent records',    'fa-clock-rotate-left', null],
-    ['tools',       'executive/tools',      'Mechanism tools',   'fa-sitemap',        null],
+    ['overview',   'executive/dashboard',  'Dashboard',         'fa-chart-pie',      null],
+    ['dtn',        'executive/dtn',        'DTN requests',      'fa-hashtag',        'sidebar-dtn-count'],
+    ['leave',      'executive/leave',      'Leave of absence',  'fa-file-signature', 'sidebar-leave-count'],
     ['fund-requests', 'executive/fund-requests', 'Fund requests', 'fa-file-invoice-dollar', 'sidebar-fund-request-count'],
+    ['approvals',  'executive/approvals',  'Attendance',        'fa-user-clock',     'sidebar-attendance-count'],
+    ['committees', 'executive/committees', 'Activation',        'fa-toggle-on',      null],
+    ['records',    'executive/records',    'Recent records',    'fa-clock-rotate-left', null],
+    ['archive',    'executive/archive',    'Archive',           'fa-box-archive',    null],
 ] : [];
-if (!$hasFullDashboard && in_array('CommFIMA', $user['assignments'] ?? [], true)) {
+// The fund queue is only reachable for accounts that may review fund requests,
+// so the entry is removed instead of leading to a refused page. Reviewers who
+// do not hold the full workspace (CommFIMA only) keep that single entry.
+if (!$hasFullDashboard && $canReviewFundRequests) {
     $navigation[] = ['fund-requests', 'executive/fund-requests', 'Fund requests', 'fa-file-invoice-dollar', 'sidebar-fund-request-count'];
 }
+$navigation = array_values(array_filter(
+    $navigation,
+    static fn (array $item): bool => $item[0] !== 'fund-requests' || $canReviewFundRequests
+));
+
+// Sidebar badges are resolved server-side so every request entry shows the
+// number its queue reports, instead of a "--" placeholder that only the pages
+// with a polling script replaced.
+$sidebarCounts = daluyan_sidebar_request_counts($user);
+$sidebarCountKeys = [
+    'sidebar-dtn-count'           => 'dtn',
+    'sidebar-leave-count'         => 'leave',
+    'sidebar-fund-request-count'  => 'fund',
+    'sidebar-attendance-count'    => 'attendance',
+];
 
 $brandHref = $hasFullDashboard ? base_url('executive/dashboard') : base_url('executive/fund-requests');
 
@@ -101,7 +132,7 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
     };
     window.execDashboardEscape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
     window.execDashboardDate = value => {
-      if (!value) return 'â€”';
+      if (!value) return '—';
       const ts = String(value).replace(' ', 'T');
       const nts = /(?:Z|[+-]\d{2}:\d{2})$/i.test(ts) ? ts : `${ts}Z`;
       const d = new Date(nts);
@@ -118,7 +149,7 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
 <body class="min-h-screen antialiased">
   <div class="dashboard-app dashboard-surface min-h-screen">
     <div class="dashboard-topline">
-      <span><i class="fa-solid fa-graduation-cap mr-2"></i><strong class="text-white">Batangas State University</strong> Â· ARASOF-Nasugbu Campus</span>
+      <span><i class="fa-solid fa-graduation-cap mr-2"></i><strong class="text-white">Batangas State University</strong> · ARASOF-Nasugbu Campus</span>
       <span><i class="fa-solid fa-shield-halved mr-2"></i><?= $safeRole ?> workspace</span>
     </div>
     <div class="dashboard-layout">
@@ -134,7 +165,7 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
           <details class="dashboard-sidebar-dropdown"<?= $isAttendancePage ? ' open' : '' ?>>
             <summary class="dashboard-sidebar-link<?= $isAttendancePage ? ' is-active' : '' ?>">
               <i class="fa-solid <?= esc($icon) ?>" aria-hidden="true"></i><?= esc($label) ?>
-              <span id="<?= esc($countId) ?>" class="dashboard-sidebar-count is-pending">--</span>
+              <span id="<?= esc($countId) ?>" class="dashboard-sidebar-count is-pending"><?= (int) ($sidebarCounts[$sidebarCountKeys[$countId] ?? ''] ?? 0) ?></span>
               <i class="fa-solid fa-chevron-down dashboard-sidebar-caret" aria-hidden="true"></i>
             </summary>
             <div class="dashboard-sidebar-subnav">
@@ -148,16 +179,16 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
           <?php else: ?>
           <a class="dashboard-sidebar-link" href="<?= base_url(esc($href)) ?>"<?= $activePage === $key ? ' aria-current="page"' : '' ?>>
             <i class="fa-solid <?= esc($icon) ?>" aria-hidden="true"></i><?= esc($label) ?>
-            <?php if ($countId !== null): ?><span id="<?= esc($countId) ?>" class="dashboard-sidebar-count">--</span><?php endif; ?>
+            <?php if ($countId !== null): ?><span id="<?= esc($countId) ?>" class="dashboard-sidebar-count"><?= (int) ($sidebarCounts[$sidebarCountKeys[$countId] ?? ''] ?? 0) ?></span><?php endif; ?>
           </a>
           <?php endif; ?>
           <?php endforeach; ?>
         </nav>
         <div class="dashboard-sidebar-help">
           <strong><i class="fa-solid fa-circle-info mr-2" aria-hidden="true"></i>Quick guide</strong>
-          <p>Expand Attendance to view records, events, reports, and pending approvals.</p>
+          <p><?= $hasFullDashboard ? 'Expand Attendance to view records, events, reports, and pending approvals.' : 'Open Fund requests to review the resolutions and e-signatures submitted by council officers.' ?></p>
         </div>
-        <p class="dashboard-sidebar-foot">Council operations Â· <?= $safeRole ?> view</p>
+        <p class="dashboard-sidebar-foot">Council operations · <?= $safeRole ?> view</p>
       </aside>
       <button id="dashboard-overlay" class="dashboard-overlay" type="button" aria-label="Close navigation" hidden></button>
       <div class="dashboard-workspace">
@@ -186,7 +217,7 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
           <?= $this->renderSection('content') ?>
 
         </main>
-        <footer class="dashboard-content">Supreme Student Council Â· ARASOF-Nasugbu Â· Unified Internal Mechanism</footer>
+        <footer class="dashboard-content">Supreme Student Council · ARASOF-Nasugbu · Unified Internal Mechanism</footer>
       </div>
     </div>
   </div>
@@ -214,13 +245,10 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
         window.execDashboardShowStatus(error.message || 'Unable to log out.');
       }
     });
-    window.execDashboardRequest('fund-requests-pending')
-      .then(({ count }) => {
-        const badge = document.getElementById('sidebar-fund-request-count');
-        if (badge) badge.textContent = String(count ?? 0);
-      })
-      .catch(() => {});
   </script>
+  <?php if (isset($user) && is_array($user)): ?>
+  <?= $this->include('partials/mechanism_dialogs', ['user' => $user]) ?>
+  <?php endif ?>
 </body>
 </html>
 

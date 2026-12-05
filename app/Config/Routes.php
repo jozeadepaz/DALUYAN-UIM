@@ -14,7 +14,6 @@ $routes->get('login', 'Auth::loginPage', ['filter' => 'guest']);
 $routes->post('login', 'Auth::login');
 $routes->post('logout', 'Auth::logout');
 $routes->get('council-services', 'Home::councilServices', ['filter' => 'auth']);
-$routes->get('mechanism-tools', 'Home::mechanismTools', ['filter' => 'auth']);
 $routes->post('fund-requests', 'FundRequests::submit', ['filter' => 'auth']);
 $routes->get('fund-requests/confirmation/(:segment)', 'FundRequests::confirmation/$1', ['filter' => 'auth']);
 
@@ -26,6 +25,8 @@ $routes->group('api', function ($routes) {
     $routes->get('dashboard',  'Api::dashboard');
     $routes->get('dtn-requests', 'Api::dtnRequests');
     $routes->get('committees', 'Api::committees');
+    $routes->get('account-directory', 'Api::accountDirectory');
+    $routes->post('account-status', 'Api::accountStatus');
     $routes->get('fund-requests-pending', 'Api::fundRequestsPending');
     $routes->post('login',     'Api::login');
     $routes->post('logout',    'Api::logout');
@@ -39,6 +40,8 @@ $routes->group('api', function ($routes) {
     $routes->post('import-dtn',  'Api::importDtn');
     $routes->post('import-duty', 'Api::importDuty');
     $routes->post('import-leave', 'Api::importLeave');
+    $routes->post('import-events', 'Api::importEvents');
+    $routes->post('import-fund', 'Api::importFund');
 });
 
 // Member dashboard — requires auth
@@ -54,8 +57,9 @@ $routes->group('executive', ['filter' => 'executive'], function ($routes) {
     $routes->get('reports',    'Executive::reports');
     $routes->get('committees', 'Executive::committees');
     $routes->get('leave',      'Executive::leave');
+    $routes->post('leave/(:num)/review', 'Executive::leaveReview/$1');
+    $routes->get('archive',    'Executive::archive');
     $routes->get('records',    'Executive::records');
-    $routes->get('tools',      'Executive::tools');
     $routes->get('fund-requests', 'FundRequests::index');
     $routes->get('fund-requests/(:num)/summary', 'FundRequests::summary/$1');
     $routes->get('fund-requests/(:num)/file/(:segment)', 'FundRequests::file/$1/$2');
@@ -67,7 +71,6 @@ $routes->group('executive', ['filter' => 'executive'], function ($routes) {
 // Compatibility URLs redirect old bookmarks through the CI4 controllers and filters.
 $routes->get('login.html', 'Auth::loginPage', ['filter' => 'guest']);
 $routes->get('council-services.php', 'Home::councilServices', ['filter' => 'auth']);
-$routes->get('mechanism-tools.html', 'Home::mechanismTools', ['filter' => 'auth']);
 $routes->get('my-dashboard.php', 'Dashboard::index', ['filter' => 'auth']);
 $routes->get('executive-dashboard.php', 'Executive::dashboard', ['filter' => 'executive']);
 $routes->get('executive-dtn.php', 'Executive::dtn', ['filter' => 'executive']);
@@ -77,5 +80,5 @@ $routes->get('executive-events.php', 'Executive::events', ['filter' => 'executiv
 $routes->get('executive-attendance-reports.php', 'Executive::reports', ['filter' => 'executive']);
 $routes->get('executive-committees.php', 'Executive::committees', ['filter' => 'executive']);
 $routes->get('executive-leave.php', 'Executive::leave', ['filter' => 'executive']);
+$routes->get('executive-archive.php', 'Executive::archive', ['filter' => 'executive']);
 $routes->get('executive-records.php', 'Executive::records', ['filter' => 'executive']);
-$routes->get('executive-tools.php', 'Executive::tools', ['filter' => 'executive']);

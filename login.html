@@ -1,4 +1,4 @@
-clean folders and file for empty and unused files and codes<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
@@ -40,6 +40,10 @@ clean folders and file for empty and unused files and codes<!DOCTYPE html>
     .login-panel { background: rgba(11,19,34,.88); border: 1px solid rgba(255,255,255,.13); box-shadow: 0 24px 70px rgba(0,0,0,.4); backdrop-filter: blur(18px); }
     .field { background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.16); color: #f8fafc; }
     .field:focus { outline: 2px solid rgba(85,207,245,.75); outline-offset: 2px; border-color: transparent; }
+    /* brand.css defines .field with a padding shorthand that outranks utility classes,
+       so reserve room for the leading icon here instead of relying on Tailwind. */
+    .field.login-field { padding: .8rem 1rem .8rem 2.75rem; }
+    .field.login-field-toggle { padding-right: 3rem; }
     .submit-button { background: linear-gradient(110deg,#0088B3,#55CFF5); color: #06121a; }
     .submit-button:hover { filter: brightness(1.08); }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
@@ -48,7 +52,7 @@ clean folders and file for empty and unused files and codes<!DOCTYPE html>
 <body class="min-h-screen antialiased">
   <main class="login-backdrop min-h-screen flex flex-col">
     <header class="px-5 sm:px-8 py-5">
-      <a href="DALUYAN-UIM.php" class="portal-brand" aria-label="Return to DALUYAN portal">
+      <a href="/" class="portal-brand" aria-label="Return to DALUYAN portal">
         <span class="portal-brand-mark" aria-hidden="true">
           <span><i class="fa-solid fa-shield-halved"></i></span>
         </span>
@@ -86,7 +90,7 @@ clean folders and file for empty and unused files and codes<!DOCTYPE html>
               <label for="email" class="block mb-2 text-xs font-medium text-slate-300">University email</label>
               <div class="relative">
                 <i class="fa-regular fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-sm" aria-hidden="true"></i>
-                <input id="email" name="email" type="email" autocomplete="username" required placeholder="name@g.batstate-u.edu.ph" class="field w-full rounded-lg pl-11 pr-4 py-3 text-sm placeholder:text-slate-600">
+                <input id="email" name="email" type="email" autocomplete="username" required placeholder="name@g.batstate-u.edu.ph" class="field login-field w-full rounded-lg text-sm placeholder:text-slate-600">
               </div>
               <p id="email-error" class="hidden mt-2 text-xs text-rose-300" role="alert">Use a valid @g.batstate-u.edu.ph email address.</p>
             </div>
@@ -97,7 +101,7 @@ clean folders and file for empty and unused files and codes<!DOCTYPE html>
               </div>
               <div class="relative">
                 <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-sm" aria-hidden="true"></i>
-                <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password" class="field w-full rounded-lg pl-11 pr-12 py-3 text-sm placeholder:text-slate-600">
+                <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password" class="field login-field login-field-toggle w-full rounded-lg text-sm placeholder:text-slate-600">
                 <button id="password-toggle" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-md text-slate-400 hover:text-white hover:bg-white/5" aria-label="Show password" aria-pressed="false" title="Show password">
                   <i class="fa-regular fa-eye" aria-hidden="true"></i>
                 </button>
@@ -115,7 +119,7 @@ clean folders and file for empty and unused files and codes<!DOCTYPE html>
           </form>
 
           <div class="mt-8 pt-5 border-t border-white/10 flex items-center justify-between gap-4 text-xs">
-            <a href="DALUYAN-UIM.php" class="text-slate-400 hover:text-brandCyan transition-colors"><i class="fa-solid fa-arrow-left mr-2" aria-hidden="true"></i>DALUYAN</a>
+            <a href="/" class="text-slate-400 hover:text-brandCyan transition-colors"><i class="fa-solid fa-arrow-left mr-2" aria-hidden="true"></i>DALUYAN</a>
             <span class="text-slate-600">Secure SSC-UIM access</span>
           </div>
         </div>
