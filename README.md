@@ -8,7 +8,7 @@
 
 ## Database and local setup
 
-Import [schema.sql](schema.sql) using phpMyAdmin or the MySQL CLI. It creates the database, tables, committees, roles, and permissions. If the database already exists, remove the `CREATE DATABASE` and `USE` statements before importing. Re-import the updated schema on an existing installation to create the attendance approval queue, event schedule, assignment and activity-log tables, and update event-management permissions. The schedule table (`duty_events`) remains separate from individual activity records (`duty_event_logs`). Ensure the PHP configuration used by the web server enables `pdo_mysql`.
+Import [schema.sql](schema.sql) using phpMyAdmin or the MySQL CLI for a fresh database. It creates the database, tables, committees, roles, and permissions. If the database already exists, back it up and run the applicable SQL migrations rather than re-importing the schema. Existing installations must run [2026-12-05-ssc-directory-profile.sql](migrations/2026-12-05-ssc-directory-profile.sql) to add roster ordering and synchronize the 2026–2027 directory; installations created before the DTN workflow update must also run [2026-12-05-dtn-request-workflow.sql](migrations/2026-12-05-dtn-request-workflow.sql). The schedule table (`duty_events`) remains separate from individual activity records (`duty_event_logs`). Ensure the PHP configuration used by the web server enables `pdo_mysql`.
 
 Create a dedicated database user with a unique password:
 
@@ -22,14 +22,16 @@ Set the connection values in the server environment, not in source files:
 ```powershell
 $env:DALUYAN_DSN = 'mysql:host=127.0.0.1;dbname=daluyan_uim;charset=utf8mb4'
 $env:DALUYAN_DB_USER = 'daluyan_app'
-$env:DALUYAN_DB_PASSWORD = '<set-a-unique-strong-password>'
+$env:DALUYAN_DB_PASSWORD = 'DALUYANPass2026'
+$env:DALUYAN_MAIL_FROM = 'no-reply@example.edu.ph'
 php seed-database.php
 php -S 127.0.0.1:8000 router.php
 ```
 
 Visit `http://127.0.0.1:8000/`. The built-in PHP server is for local testing only; use an HTTPS-enabled web server for deployment.
+DTN confirmation, release, and rejection messages use PHP's `mail()` and require a working server mail transport plus a valid `DALUYAN_MAIL_FROM`. If email sending is not configured or fails, the request/review decision remains saved and the DTN review page exposes a retry action. The existing sign-in flow validates active, pre-provisioned university-domain accounts; Google Workspace OAuth is not currently integrated.
 
-The seed command creates pending accounts without passwords and can be safely rerun; it does not overwrite existing accounts or credentials. Attendance, DTN, and leave records start empty.
+The seed command creates or updates the public roster fields and committee assignments from `data/seed.json` and can be safely rerun. Existing authorization roles, password hashes, and account-active states are preserved; newly created accounts are inactive and have no password. Only position, name, committee, and university email from the profile are included. Attendance, DTN, and leave records start empty.
 
 ## Accounts and access
 
@@ -51,16 +53,16 @@ After login, members land on `my-dashboard.php`; advisers and executives land on
 - Members see their own attendance and DTN requests.
 - Heads, co-heads, and executives see records for their assigned committee(s).
 - The adviser sees all records.
-- CommAIRS accounts can review all DTN requests and CommAIRS duty/leave records, and submit duty or leave requests for active CommAIRS members, including facilitating officers. Duty entries remain pending until an adviser or executive approves them from the executive dashboard; rejected entries are not added to attendance records.
+- CommAIRS accounts can see all DTN requests and CommAIRS duty/leave records, and submit duty or leave requests for active CommAIRS members, including facilitating officers. DTN requests start pending; an adviser, executive, Secretary General, Deputy Secretary General, or CommAIRS Head can release or reject a request. A DTN is assigned only on release, and the requestor is emailed the assigned number and Secretariat remarks. Duty entries remain pending until an adviser or executive approves them from the executive dashboard; rejected entries are not added to attendance records.
 
-These scopes are enforced by the API. Members submit only their own records; on-behalf actions are limited to the assigned committees. Login uses university-email validation, PHP sessions, and CSRF protection. Failed attempts are recorded, but login throttling is disabled. Council services and the dashboard require an active signed-in account; the landing page and directory are public to logged-out visitors, while signed-in users are redirected from the landing page to their dashboard.
+The DTN request form requires privacy consent and validates the requestor classification, applicable position, document type, project title, and purpose. The confirmation email is sent after submission; notification failures are visible and can be retried from the review queue. These scopes are enforced by the API. Members submit only their own records; on-behalf actions are limited to the assigned committees. Login uses university-email validation, PHP sessions, and CSRF protection. Failed attempts are recorded, but login throttling is disabled. Council services and the dashboard require an active signed-in account; the landing page and directory are public to logged-out visitors, while signed-in users are redirected from the landing page to their dashboard.
 
 ## Deployment
 
 The included `.htaccess` is an Apache 2.4 baseline: it disables directory listings, blocks sensitive files and paths, rejects `TRACE`, and adds security headers. Apache deployments need `mod_rewrite`, `mod_headers`, and suitable `AllowOverride` settings. Nginx and managed PHP hosts ignore `.htaccess`; configure and verify equivalent restrictions and headers there.
 
 1. Deploy without `.git`. Set the document root and deny rules so repository metadata, seed data, schema, documentation, and CLI scripts cannot be downloaded.
-2. Import the schema, create the restricted database user, and configure `DALUYAN_DSN`, `DALUYAN_DB_USER`, and `DALUYAN_DB_PASSWORD` as server environment variables.
+2. Import the schema, create the restricted database user, and configure `DALUYAN_DSN`, `DALUYAN_DB_USER`, `DALUYAN_DB_PASSWORD`, and `DALUYAN_MAIL_FROM` as server environment variables.
 3. Run `php seed-database.php` and provision accounts with `manage-user.php` on the server.
 4. Require HTTPS, disable PHP error display, and enable server-side error logging. Configure PHP to recognize HTTPS so secure session cookies work. Enable HSTS only after HTTPS is fully working for the domain and included subdomains.
 5. On staging, verify protected-page redirects, role-specific record visibility, CommAIRS submission scopes and duty confirmation, CSRF rejection, and database backup/restore before accepting real records.

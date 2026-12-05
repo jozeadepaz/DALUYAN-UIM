@@ -82,6 +82,7 @@
             <button type="button" onclick="openTool('dtn')" class="button-cyan py-2.5 rounded-xl text-xs font-semibold"><i class="fa-solid fa-file-signature mr-2"></i>Request DTN</button>
             <button type="button" data-import-mechanism="dtn" onclick="openImport('dtn')" class="glass-panel py-2.5 rounded-xl text-xs font-semibold text-brandCyan" hidden><i class="fa-solid fa-file-import mr-2"></i>Import Excel</button>
           </div>
+          <a id="dtn-review-link" href="executive-dtn.php" class="hidden text-center text-xs font-semibold text-brandCyan hover:text-white">Open DTN review queue <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i></a>
         </article>
 
         <article class="glass-card rounded-2xl p-6 min-h-64 flex flex-col justify-between gap-6">
@@ -175,6 +176,7 @@
         }
         currentUser = session.user;
         csrfToken = session.csrf;
+        if (currentUser.canReviewDtn) document.getElementById('dtn-review-link').classList.remove('hidden');
         if (['adviser', 'executive'].includes(currentUser.role)) {
           document.querySelectorAll('[data-import-mechanism]').forEach(button => { button.hidden = false; });
         }
@@ -203,17 +205,56 @@
     function openTool(type) {
       const forms = {
         dtn: {
-          subtitle: 'CommAIRS Archival Mechanism',
+          subtitle: 'SSC Secretariat · A.Y. 2026–2027',
           title: 'Document Tracking Number Request',
           content: `<form data-tool="dtn" class="space-y-4">
-            <div><label class="${labelClass}">Document Title / Subject</label><input class="${fieldClass}" name="subject" required placeholder="e.g. Financial Requisition for Student Summit"></div>
-            <div class="grid sm:grid-cols-2 gap-4">
-              <div><label class="${labelClass}">Target Committee</label><select class="${fieldClass}" name="committee">${committeeOptions}</select></div>
-              <div><label class="${labelClass}">Requesting Officer Email</label><input class="${fieldClass}" name="email" type="email" required value="${escapeHtml(currentUser?.email ?? '')}" placeholder="24-XXXXX@g.batstate-u.edu.ph" ${currentUser?.role === 'officer' ? 'readonly' : ''}></div>
-            </div>
-            <div><label class="${labelClass}">Purpose / Description</label><textarea class="${fieldClass} resize-y" name="description" rows="3" required placeholder="State the purpose and intended signatories"></textarea></div>
-            <div class="flex justify-end gap-3"><button type="button" onclick="closeTool()" class="glass-panel px-4 py-2 rounded-lg text-xs text-slate-300">Cancel</button><button class="button-cyan px-5 py-2 rounded-lg text-xs font-semibold">Generate DTN</button></div>
-          </form><div id="dtn-result" class="hidden mt-4 p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-center"><p class="text-xs text-slate-300">Generated request number</p><p id="dtn-code" class="text-xl font-mono font-bold text-emerald-300 mt-1"></p></div>`
+            <section data-dtn-step="consent" class="space-y-4">
+              <p class="text-xs leading-relaxed text-slate-400">Step 1 of 3 · Data privacy and consent</p>
+              <p class="rounded-lg border border-white/10 bg-white/5 p-3 text-xs leading-relaxed text-slate-300">Your institutional email is recorded with this request. The information is used by the SSC Secretariat to process and track council documents under the Data Privacy Act of 2012 (RA 10173).</p>
+              <label class="flex items-start gap-3 text-xs leading-relaxed text-slate-300"><input class="mt-0.5" name="privacyConsent" type="checkbox" value="true" required><span>I acknowledge the data privacy notice and consent to the collection and processing of the information provided in this request.</span></label>
+              <div class="flex justify-end"><button type="button" data-dtn-next class="button-cyan px-5 py-2 rounded-lg text-xs font-semibold">Continue</button></div>
+            </section>
+            <section data-dtn-step="details" class="space-y-4" hidden>
+              <p class="text-xs leading-relaxed text-slate-400">Step 2 of 3 · Requestor information</p>
+              <div><label class="${labelClass}">Requestor email</label><input class="${fieldClass}" type="email" readonly value="${escapeHtml(currentUser?.email ?? '')}"><p class="mt-1 text-[10px] text-slate-500">Captured from your signed-in university account.</p></div>
+              <div><label class="${labelClass}">Requestor name</label><input class="${fieldClass}" name="requestorName" required maxlength="200" placeholder="Last Name, First Name, Middle Name"></div>
+              <div><label class="${labelClass}">Classification</label><select class="${fieldClass}" name="classification" required>
+                <option value="">Select a classification</option><option>Executive Officers</option><option>College Governors</option><option>Executive Committee</option>
+              </select></div>
+              <div data-dtn-position-group="Executive Officers" hidden><label class="${labelClass}">Executive officer position</label><select class="${fieldClass}" name="execPosition" disabled>
+                <option value="">Select a position</option>
+                <option>President</option><option>VPIA (Vice President for Internal Affairs)</option><option>VPEA (Vice President for External Affairs)</option>
+                <option>Secretary General</option><option>Deputy Secretary General</option><option>Finance Officer</option><option>Deputy Finance Officer</option>
+                <option>Auditor</option><option>Public Relations Officer</option><option>Business Manager</option>
+              </select></div>
+              <div data-dtn-position-group="Executive Committee" hidden><label class="${labelClass}">Committee position</label><select class="${fieldClass}" name="committeePosition" disabled>
+                <option value="">Select a committee position</option>
+                <option>CommCAP Head</option><option>CommCAP Co Head</option><option>CommCAP Member</option>
+                <option>CommVIDTO Head</option><option>CommVIDTO Co-head</option><option>CommVIDTO Member</option>
+                <option>CommCREL Head</option><option>CommCREL Member</option>
+                <option>CommAACE Head</option><option>CommAACE Co-Head</option><option>CommAACE Member</option>
+                <option>CommPROL Head</option><option>CommPROL Member</option>
+                <option>CommFIMA Head</option><option>CommFIMA Co Head</option><option>CommFIMA Member</option>
+                <option>CommAIRS Head</option><option>CommAIRS Member</option>
+                <option>CommSSG Head</option><option>CommSSG Member</option>
+                <option>CommDRRM Head</option><option>CommDRRM Co Head</option><option>CommDRRM Member</option>
+                <option>CommSDG Head</option><option>CommSDG Co Head</option><option>CommSDG Member</option>
+              </select></div>
+              <p class="text-[10px] text-slate-500">College Governors do not have a position dropdown.</p>
+              <p class="border-t border-white/10 pt-4 text-xs leading-relaxed text-slate-400">Step 3 of 3 · Document information</p>
+              <div><label class="${labelClass}">Document type</label><select class="${fieldClass}" name="documentType" required>
+                <option value="">Select a document type</option>
+                <option>Executive/Board Resolution</option><option>Joint Resolution</option><option>Memorandum</option>
+                <option>Endorsement Letter</option><option>Request Letter</option><option>Minutes of the Meeting</option>
+                <option>Copy of the Approved Plan of Activity</option><option>Narrative Report</option><option>Evaluation Report</option>
+                <option>In-Campus Conduct of Activity</option><option>Off-Campus Conduct of Activity</option>
+                <option>CHED Memorandum No. 63, Series of 2017 Requirements</option>
+              </select><p data-dtn-type-help class="mt-1 text-[10px] leading-relaxed text-slate-500">Choose the closest matching document category.</p></div>
+              <div><label class="${labelClass}">Project / activity title</label><input class="${fieldClass}" name="projectTitle" required maxlength="200" placeholder="Full official project or activity title"></div>
+              <div><label class="${labelClass}">Document purpose</label><textarea class="${fieldClass} resize-y" name="purpose" rows="3" required maxlength="2000" placeholder="State the specific purpose or tracking category"></textarea></div>
+              <div class="flex justify-end gap-3"><button type="button" onclick="closeTool()" class="glass-panel px-4 py-2 rounded-lg text-xs text-slate-300">Cancel</button><button class="button-cyan px-5 py-2 rounded-lg text-xs font-semibold">Submit Request</button></div>
+            </section>
+          </form><div id="dtn-result" class="hidden mt-4 p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-center"><p class="text-xs text-slate-300">Request submitted · pending Secretariat review</p><p id="dtn-code" class="text-xl font-mono font-bold text-emerald-300 mt-1"></p><p class="text-[10px] text-slate-400">Request reference only; the official DTN is assigned after release.</p><p id="dtn-email-status" class="mt-2 text-[10px] text-slate-400"></p></div>`
         },
         duty: {
           subtitle: 'Council Operations Protocol',
@@ -276,8 +317,8 @@
         title: 'DTN Requests',
         sheet: 'DTN Requests',
         filename: 'daluyan-dtn-import-template.xlsx',
-        headers: ['subject', 'committee', 'requesterEmail', 'description', 'status'],
-        guidance: 'Status: submitted, approved, or rejected. Committee: CommAIRS, CommCREL, CommFIMA, or CommPROL.'
+        headers: ['requestorName', 'classification', 'position', 'requesterEmail', 'privacyConsent', 'documentType', 'projectTitle', 'purpose'],
+        guidance: 'All imported DTN requests enter the pending review queue; no number is assigned and no email is sent. privacyConsent must be true. Classification: Executive Officers, College Governors, or Executive Committee. Leave position blank for College Governors.'
       },
       duty: {
         title: 'Duty Entries',
@@ -301,7 +342,7 @@
       modalSubtitle.textContent = 'Excel data import';
       modalTitle.textContent = `Import ${spec.title}`;
       modalBody.innerHTML = `<form data-import-mechanism="${mechanism}" class="space-y-4">
-        <p class="text-xs leading-relaxed text-slate-400">Choose an Excel workbook with a header row on its first worksheet. Status values in the file are retained. The file is parsed in your browser, and the whole import is validated before rows are saved.</p>
+        <p class="text-xs leading-relaxed text-slate-400">Choose an Excel workbook with a header row on its first worksheet. The file is parsed in your browser, and the whole import is validated before rows are saved. ${mechanism === 'dtn' ? 'Imported requests enter the pending queue and do not send requestor emails.' : 'Status values in the file are retained.'}</p>
         <label class="block text-xs font-medium text-slate-300">Excel file
           <input class="${fieldClass} mt-2" name="file" type="file" accept=".xlsx,.xls" required>
         </label>
@@ -428,6 +469,52 @@
       if (event.key === 'Escape' && !modal.classList.contains('hidden')) closeTool();
     });
 
+    const dtnTypeDescriptions = {
+      'Executive/Board Resolution': 'A formal decision or action agreed upon by executive officers or board members.',
+      'Joint Resolution': 'A resolution agreed upon and issued by two or more organizations or offices.',
+      Memorandum: 'An internal document for important information, decisions, or reminders.',
+      'Endorsement Letter': 'A letter expressing official support or recommendation.',
+      'Request Letter': 'A letter requesting an action, approval, assistance, or consideration.',
+      'Minutes of the Meeting': 'A written summary of meeting discussions, decisions, and assignments.',
+      'Copy of the Approved Plan of Activity': 'An approved plan outlining objectives, implementation, schedule, and related details.',
+      'Narrative Report': 'A written account of an activity’s implementation, highlights, and results.',
+      'Evaluation Report': 'An assessment of the success, effectiveness, and impact of a project, program, or event.',
+      'In-Campus Conduct of Activity': 'A request or documentation for an activity held within the university campus.',
+      'Off-Campus Conduct of Activity': 'A request or documentation for an activity held outside the university campus.',
+      'CHED Memorandum No. 63, Series of 2017 Requirements': 'Documents and compliance procedures under CHED Memorandum No. 63 for off-campus student activities.'
+    };
+
+    modalBody.addEventListener('click', event => {
+      const nextButton = event.target.closest('[data-dtn-next]');
+      if (!nextButton) return;
+      const form = nextButton.closest('form');
+      const consent = form.elements.privacyConsent;
+      if (!consent.checked) {
+        consent.reportValidity();
+        return;
+      }
+      form.querySelector('[data-dtn-step="consent"]').hidden = true;
+      form.querySelector('[data-dtn-step="details"]').hidden = false;
+      form.elements.requestorName.focus();
+    });
+
+    modalBody.addEventListener('change', event => {
+      const form = event.target.closest('form[data-tool="dtn"]');
+      if (!form) return;
+      if (event.target.name === 'classification') {
+        for (const group of form.querySelectorAll('[data-dtn-position-group]')) {
+          const visible = group.dataset.dtnPositionGroup === event.target.value;
+          group.hidden = !visible;
+          const select = group.querySelector('select');
+          select.disabled = !visible;
+          select.required = visible;
+        }
+      }
+      if (event.target.name === 'documentType') {
+        form.querySelector('[data-dtn-type-help]').textContent = dtnTypeDescriptions[event.target.value] || 'Choose the closest matching document category.';
+      }
+    });
+
     modalBody.addEventListener('submit', async event => {
       const importForm = event.target.closest('form[data-import-mechanism]');
       if (importForm) {
@@ -439,6 +526,14 @@
       if (!form) return;
       event.preventDefault();
       const payload = Object.fromEntries(new FormData(form).entries());
+      if (form.dataset.tool === 'dtn') {
+        payload.privacyConsent = form.elements.privacyConsent.checked;
+        payload.position = payload.classification === 'Executive Officers'
+          ? payload.execPosition
+          : payload.classification === 'Executive Committee' ? payload.committeePosition : '';
+        delete payload.execPosition;
+        delete payload.committeePosition;
+      }
       if (form.dataset.tool === 'duty' && !payload.officerEmail) {
         form.elements.officerName.setCustomValidity('Enter a name from the officer database.');
         form.elements.officerName.reportValidity();
@@ -449,8 +544,12 @@
         const result = await apiRequest(form.dataset.tool, payload);
         if (form.dataset.tool === 'dtn') {
           document.getElementById('dtn-code').textContent = result.request.code;
+          document.getElementById('dtn-email-status').textContent = result.request.confirmationSent
+            ? `Confirmation sent to ${result.request.email}.`
+            : 'Request saved, but confirmation email was not sent. Contact the Secretariat or ask them to retry notification.';
           document.getElementById('dtn-result').classList.remove('hidden');
-          showToast(`DTN request saved: ${result.request.code}`);
+          form.querySelector('button[type="submit"]').disabled = true;
+          showToast(`Request submitted: ${result.request.code}`);
           return;
         }
         showToast(form.dataset.tool === 'duty' ? 'Attendance record saved.' : 'Leave request saved.');

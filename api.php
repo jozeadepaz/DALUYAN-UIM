@@ -49,6 +49,30 @@ try {
                 $includeTrackerData
             )]);
         }
+        if ($action === 'dtn-requests') {
+            $reviewer = daluyan_current_user();
+            if ($reviewer === null) {
+                daluyan_json(['error' => 'Authentication required.'], 401);
+            }
+            if (!daluyan_user_can_review_dtn($reviewer)) {
+                daluyan_json(['error' => 'You do not have permission to review DTN requests.'], 403);
+            }
+            $statement = daluyan_db()->query(
+                'SELECT d.id, d.request_code AS code, d.assigned_dtn AS assignedDtn,
+                        d.subject, d.document_type AS documentType, d.project_title AS projectTitle,
+                        d.purpose, d.requestor_name AS requestorName,
+                        d.requestor_classification AS classification, d.requestor_position AS position,
+                        COALESCE(d.committee_key, d.requestor_classification) AS committee,
+                        d.requester_email AS requesterEmail, d.status, d.remarks,
+                        d.confirmation_sent_at AS confirmationSentAt, d.release_sent_at AS releaseSentAt,
+                        d.rejection_sent_at AS rejectionSentAt,
+                        d.created_at AS createdAt
+                 FROM dtn_requests d
+                 ORDER BY (d.status = \'pending\') DESC, d.created_at DESC, d.id DESC
+                 LIMIT 200'
+            );
+            daluyan_json(['requests' => $statement->fetchAll()]);
+        }
         if ($action === 'committees') {
             daluyan_require_permission('reports.view_all');
             daluyan_json(['committees' => daluyan_committee_directory()]);
@@ -130,6 +154,53 @@ try {
         daluyan_json(['request' => $result]);
     }
 
+    if ($action === 'dtn-review') {
+        $reviewer = daluyan_current_user();
+        if ($reviewer === null) {
+            daluyan_json(['error' => 'Authentication required.'], 401);
+        }
+        if (!daluyan_user_can_review_dtn($reviewer)) {
+            daluyan_json(['error' => 'You do not have permission to review DTN requests.'], 403);
+        }
+        $requestId = filter_var($body['id'] ?? null, FILTER_VALIDATE_INT);
+        $decision = (string) ($body['decision'] ?? '');
+        $remarks = trim((string) ($body['remarks'] ?? ''));
+        if (!is_int($requestId) || $requestId < 1 || !in_array($decision, ['release', 'reject'], true) || strlen($remarks) > 4000) {
+            daluyan_json(['error' => 'DTN request review details are invalid.'], 422);
+        }
+        try {
+            $result = daluyan_review_dtn_request($reviewer, $requestId, $decision, $remarks);
+            $result['notificationSent'] = daluyan_send_dtn_notification(
+                $requestId,
+                $decision === 'release' ? 'release' : 'rejection'
+            );
+        } catch (DomainException $error) {
+            daluyan_json(['error' => $error->getMessage()], 422);
+        }
+        daluyan_json(['request' => $result]);
+    }
+
+    if ($action === 'dtn-notify') {
+        $reviewer = daluyan_current_user();
+        if ($reviewer === null) {
+            daluyan_json(['error' => 'Authentication required.'], 401);
+        }
+        if (!daluyan_user_can_review_dtn($reviewer)) {
+            daluyan_json(['error' => 'You do not have permission to send DTN notifications.'], 403);
+        }
+        $requestId = filter_var($body['id'] ?? null, FILTER_VALIDATE_INT);
+        $type = (string) ($body['type'] ?? '');
+        if (!is_int($requestId) || $requestId < 1 || !in_array($type, ['confirmation', 'release', 'rejection'], true)) {
+            daluyan_json(['error' => 'DTN notification details are invalid.'], 422);
+        }
+        try {
+            $sent = daluyan_send_dtn_notification($requestId, $type);
+        } catch (DomainException $error) {
+            daluyan_json(['error' => $error->getMessage()], 422);
+        }
+        daluyan_json(['sent' => $sent]);
+    }
+
     if ($action === 'event-save') {
         $user = daluyan_require_permission('attendance.manage_events');
         $eventId = null;
@@ -153,26 +224,27 @@ try {
 
     if ($action === 'dtn') {
         $user = daluyan_require_permission('dtn.submit_self');
-        $subject = daluyan_required_string($body, 'subject', 200);
-        $committee = daluyan_required_string($body, 'committee', 40);
-        $requesterEmail = strtolower(daluyan_required_string($body, 'email', 254));
-        $description = daluyan_required_string($body, 'description', 2000);
-        if (!filter_var($requesterEmail, FILTER_VALIDATE_EMAIL) || !str_ends_with($requesterEmail, '@g.batstate-u.edu.ph') || !in_array($committee, ['CommAIRS', 'CommCREL', 'CommFIMA', 'CommPROL'], true)) {
-            daluyan_json(['error' => 'Enter a valid university requesting email.'], 422);
+        $requestorName = daluyan_required_string($body, 'requestorName', 200);
+        $classification = daluyan_required_string($body, 'classification', 40);
+        $position = $classification === 'College Governors' ? '' : daluyan_required_string($body, 'position', 100);
+        $documentType = daluyan_required_string($body, 'documentType', 100);
+        $projectTitle = daluyan_required_string($body, 'projectTitle', 200);
+        $purpose = daluyan_required_string($body, 'purpose', 2000);
+        if (($body['privacyConsent'] ?? null) !== true) {
+            daluyan_json(['error' => 'Privacy consent is required before submitting this request.'], 422);
         }
-        $requester = daluyan_find_user_by_email($requesterEmail);
-        if ($requester === null || empty($requester['active'])) {
-            daluyan_json(['error' => 'The requesting account is not active.'], 422);
+        $nameParts = array_map('trim', explode(',', $requestorName));
+        if (count($nameParts) !== 3 || in_array('', $nameParts, true)) {
+            daluyan_json(['error' => 'Enter the requestor name as Last Name, First Name, Middle Name.'], 422);
         }
-        if (strcasecmp($requesterEmail, $user['email']) !== 0 && !daluyan_user_can($user, 'dtn.submit_any')) {
-            daluyan_json(['error' => 'Officers may submit requests only for their own account.'], 403);
-        }
-        if ($user['role'] !== 'adviser'
-            && (!daluyan_user_has_assignment($user, $committee) || !daluyan_user_has_assignment($requester, $committee))) {
-            daluyan_json(['error' => 'You may submit requests only for your assigned committee.'], 403);
+        if (!filter_var((string) $user['email'], FILTER_VALIDATE_EMAIL)
+            || !str_ends_with(strtolower((string) $user['email']), '@g.batstate-u.edu.ph')
+            || !in_array($documentType, daluyan_dtn_document_types(), true)) {
+            daluyan_json(['error' => 'The signed-in email or document type is invalid.'], 422);
         }
         try {
-            $result = daluyan_create_dtn_request($user, $subject, $committee, $requesterEmail, $description);
+            $result = daluyan_create_dtn_request($user, compact('requestorName', 'classification', 'position', 'documentType', 'projectTitle', 'purpose'));
+            $result['confirmationSent'] = daluyan_send_dtn_notification($result['id'], 'confirmation');
         } catch (DomainException $error) {
             daluyan_json(['error' => $error->getMessage()], 422);
         }

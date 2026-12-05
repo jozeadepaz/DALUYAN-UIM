@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS users (
   role_key VARCHAR(32) NOT NULL,
   position VARCHAR(160) NOT NULL,
   directory_category VARCHAR(32) NOT NULL,
+  directory_order SMALLINT UNSIGNED NOT NULL DEFAULT 32767,
   tag_color VARCHAR(32) NOT NULL DEFAULT 'brandCyan',
   icon VARCHAR(64) NOT NULL DEFAULT 'fa-user',
   directory_visible TINYINT(1) NOT NULL DEFAULT 1,
@@ -110,18 +111,33 @@ CREATE TABLE IF NOT EXISTS dtn_requests (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   request_code VARCHAR(32) NOT NULL UNIQUE,
   subject VARCHAR(200) NOT NULL,
-  committee_key VARCHAR(32) NOT NULL,
+  committee_key VARCHAR(32) NULL,
   requester_id BIGINT UNSIGNED NOT NULL,
   requester_email VARCHAR(254) NOT NULL,
   description TEXT NOT NULL,
+  requestor_name VARCHAR(200) NOT NULL,
+  requestor_classification VARCHAR(40) NOT NULL,
+  requestor_position VARCHAR(100) NOT NULL,
+  document_type VARCHAR(100) NOT NULL,
+  project_title VARCHAR(255) NOT NULL,
+  purpose TEXT NOT NULL,
+  privacy_consent TINYINT(1) NOT NULL DEFAULT 1,
   submitted_by BIGINT UNSIGNED NOT NULL,
-  status ENUM('submitted','approved','rejected') NOT NULL DEFAULT 'submitted',
+  status ENUM('pending','released','rejected') NOT NULL DEFAULT 'pending',
+  assigned_dtn VARCHAR(32) NULL UNIQUE,
+  remarks TEXT NULL,
+  reviewed_by BIGINT UNSIGNED NULL,
+  reviewed_at DATETIME NULL,
+  confirmation_sent_at DATETIME NULL,
+  release_sent_at DATETIME NULL,
+  rejection_sent_at DATETIME NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_dtn_created (created_at),
   INDEX idx_dtn_committee (committee_key, created_at),
   CONSTRAINT fk_dtn_committee FOREIGN KEY (committee_key) REFERENCES committees(committee_key),
   CONSTRAINT fk_dtn_requester FOREIGN KEY (requester_id) REFERENCES users(id),
-  CONSTRAINT fk_dtn_submitter FOREIGN KEY (submitted_by) REFERENCES users(id)
+  CONSTRAINT fk_dtn_submitter FOREIGN KEY (submitted_by) REFERENCES users(id),
+  CONSTRAINT fk_dtn_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS attendance_records (
@@ -185,7 +201,12 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 
 INSERT INTO roles (role_key, label, dashboard_access) VALUES
   ('adviser', 'Faculty Adviser', 1),
+  ('committee_co_head', 'Committee Co-Head', 1),
+  ('committee_head', 'Committee Head', 1),
+  ('committee_member', 'Committee Member', 0),
   ('executive', 'Higher Executive', 1),
+  ('governor', 'Governor', 0),
+  ('higher_executive', 'Higher Executive', 1),
   ('officer', 'Council Officer', 0)
 ON DUPLICATE KEY UPDATE label = VALUES(label), dashboard_access = VALUES(dashboard_access);
 
@@ -196,6 +217,7 @@ INSERT INTO permissions (permission_key, description) VALUES
   ('attendance.approve', 'Approve or reject attendance entry requests'),
   ('attendance.manage_events', 'Create and update event schedules and assignments'),
   ('dtn.view_all', 'View document tracking requests'),
+  ('dtn.review', 'Review and release document tracking number requests'),
   ('dtn.submit_self', 'Submit a document tracking request for the signed-in user'),
   ('dtn.submit_any', 'Submit a document tracking request for any requester'),
   ('leave.view_all', 'View leave requests across all committees'),
@@ -210,6 +232,7 @@ INSERT INTO role_permissions (role_key, permission_key) VALUES
   ('adviser', 'attendance.submit_self'),
   ('adviser', 'attendance.submit_any'),
   ('adviser', 'dtn.view_all'),
+  ('adviser', 'dtn.review'),
   ('adviser', 'attendance.manage_events'),
   ('adviser', 'dtn.submit_self'),
   ('adviser', 'dtn.submit_any'),
@@ -222,6 +245,7 @@ INSERT INTO role_permissions (role_key, permission_key) VALUES
   ('executive', 'attendance.submit_self'),
   ('executive', 'attendance.submit_any'),
   ('executive', 'dtn.view_all'),
+  ('executive', 'dtn.review'),
   ('executive', 'attendance.manage_events'),
   ('executive', 'dtn.submit_self'),
   ('executive', 'dtn.submit_any'),
@@ -237,8 +261,14 @@ ON DUPLICATE KEY UPDATE permission_key = VALUES(permission_key);
 INSERT INTO committees (committee_key, full_title, tag_color, icon) VALUES
   ('Executives', 'Higher Executive', 'brandCyan', 'fa-crown'),
   ('CommAIRS', 'Committee on Archival Information and Records Security', 'brandCyan', 'fa-folder-tree'),
+  ('CommCAP', 'Committee on Creative Arts and Publications', 'brandTeal', 'fa-palette'),
+  ('CommVIDTO', 'Committee on Video Documentation and Technical Operations', 'brandCyan', 'fa-photo-film'),
   ('CommCREL', 'Committee on Community Relations and External Linkages', 'brandTeal', 'fa-handshake'),
+  ('CommAACE', 'Committee on Academic Affairs, Culture, and Events', 'brandOrange', 'fa-calendar-days'),
   ('CommFIMA', 'Committee on Financial Management and Audit', 'brandOrange', 'fa-chart-pie'),
   ('CommPROL', 'Committee on Procurement and Logistics', 'brandAmber', 'fa-boxes-packing'),
+  ('CommSSG', 'Committee on Student Support and Grievances', 'brandAmber', 'fa-hand-holding-heart'),
+  ('CommDRRM', 'Committee on Disaster Risk Reduction and Management', 'brandOrange', 'fa-shield-halved'),
+  ('CommSDG', 'Committee on Sustainable Development Goals', 'brandTeal', 'fa-seedling'),
   ('Adviser', 'SSC Faculty Adviser', 'brandAmber', 'fa-user-tie')
 ON DUPLICATE KEY UPDATE full_title = VALUES(full_title), tag_color = VALUES(tag_color), icon = VALUES(icon);

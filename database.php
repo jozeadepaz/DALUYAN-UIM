@@ -49,21 +49,66 @@ function daluyan_safe_user(array $user): array
         'email' => (string) $user['email'],
         'role' => (string) $user['role'],
         'position' => (string) ($user['position'] ?? ''),
-        'assignments' => $user['assignments'] ?? []
+        'assignments' => $user['assignments'] ?? [],
+        'canReviewDtn' => daluyan_user_can_review_dtn($user)
     ];
 }
 
 function daluyan_get_directory(): array
 {
     $statement = daluyan_db()->query(
-        'SELECT u.seed_key AS id, u.name, u.position AS role, u.directory_category AS category,
-                COALESCE(c.full_title, u.position) AS committee, u.email, u.tag_color AS tagColor, u.icon
+        'SELECT u.id AS userId, u.seed_key AS id, u.name, u.position AS role,
+                u.directory_category AS directoryCategory, uc.committee_key AS category,
+                COALESCE(c.full_title, uc.committee_key, u.position) AS committee,
+                u.email, u.tag_color AS tagColor, u.icon
          FROM users u
          LEFT JOIN user_committees uc ON uc.user_id = u.id AND uc.is_primary = 1
          LEFT JOIN committees c ON c.committee_key = uc.committee_key
-         WHERE u.directory_visible = 1 ORDER BY u.id'
+        WHERE u.directory_visible = 1 ORDER BY u.directory_order, u.id'
     );
-    return $statement->fetchAll();
+    $officers = $statement->fetchAll();
+    $assignmentStatement = daluyan_db()->query(
+        'SELECT uc.user_id AS userId, uc.committee_key AS category,
+                COALESCE(c.full_title, uc.committee_key) AS committee
+         FROM user_committees uc
+         JOIN users u ON u.id = uc.user_id
+         LEFT JOIN committees c ON c.committee_key = uc.committee_key
+         WHERE u.directory_visible = 1
+           AND (u.directory_category <> \'Executives\' OR uc.is_primary = 1)
+         ORDER BY uc.user_id, uc.is_primary DESC, uc.committee_key'
+    );
+    $assignments = [];
+    foreach ($assignmentStatement->fetchAll() as $assignment) {
+        $assignments[(int) $assignment['userId']][] = $assignment;
+    }
+
+    return array_map(static function (array $officer) use ($assignments): array {
+        $userId = (int) $officer['userId'];
+        $memberships = $assignments[$userId] ?? [];
+        $categories = array_values(array_unique(array_column($memberships, 'category')));
+        $committees = array_values(array_unique(array_column($memberships, 'committee')));
+        $category = $officer['category'] ?? $officer['directoryCategory'];
+
+        if ($categories === [] && $category !== null && $category !== '') {
+            $categories[] = $category;
+        }
+        if ($committees === []) {
+            $committees[] = $officer['committee'];
+        }
+
+        return [
+            'id' => $officer['id'],
+            'name' => $officer['name'],
+            'role' => $officer['role'],
+            'category' => $category,
+            'categories' => $categories,
+            'committee' => $officer['committee'],
+            'committees' => $committees,
+            'email' => $officer['email'],
+            'tagColor' => $officer['tagColor'],
+            'icon' => $officer['icon']
+        ];
+    }, $officers);
 }
 
 function daluyan_session_start(): void
@@ -124,6 +169,66 @@ function daluyan_user_can(array $user, string $permission): bool
 function daluyan_user_has_assignment(array $user, string $committee): bool
 {
     return in_array($committee, $user['assignments'] ?? [], true);
+}
+
+function daluyan_dtn_position_options(): array
+{
+    return [
+        'Executive Officers' => [
+            'President', 'VPIA (Vice President for Internal Affairs)', 'VPEA (Vice President for External Affairs)',
+            'Secretary General', 'Deputy Secretary General', 'Finance Officer', 'Deputy Finance Officer',
+            'Auditor', 'Public Relations Officer', 'Business Manager'
+        ],
+        'Executive Committee' => [
+            'CommCAP Head', 'CommCAP Co Head', 'CommCAP Member',
+            'CommVIDTO Head', 'CommVIDTO Co-head', 'CommVIDTO Member',
+            'CommCREL Head', 'CommCREL Member',
+            'CommAACE Head', 'CommAACE Co-Head', 'CommAACE Member',
+            'CommPROL Head', 'CommPROL Member',
+            'CommFIMA Head', 'CommFIMA Co Head', 'CommFIMA Member',
+            'CommAIRS Head', 'CommAIRS Member',
+            'CommSSG Head', 'CommSSG Member',
+            'CommDRRM Head', 'CommDRRM Co Head', 'CommDRRM Member',
+            'CommSDG Head', 'CommSDG Co Head', 'CommSDG Member'
+        ],
+        'College Governors' => []
+    ];
+}
+
+function daluyan_dtn_document_types(): array
+{
+    return [
+        'Executive/Board Resolution', 'Joint Resolution', 'Memorandum', 'Endorsement Letter',
+        'Request Letter', 'Minutes of the Meeting', 'Copy of the Approved Plan of Activity',
+        'Narrative Report', 'Evaluation Report', 'In-Campus Conduct of Activity',
+        'Off-Campus Conduct of Activity', 'CHED Memorandum No. 63, Series of 2017 Requirements'
+    ];
+}
+
+function daluyan_dtn_requestor_committee(string $classification, string $position): ?string
+{
+    $options = daluyan_dtn_position_options();
+    if (!isset($options[$classification]) || ($classification !== 'College Governors' && !in_array($position, $options[$classification], true))) {
+        throw new DomainException('The requestor classification or position is invalid.');
+    }
+    if ($classification === 'College Governors') {
+        if ($position !== '') {
+            throw new DomainException('College Governors do not have a position selection.');
+        }
+        return null;
+    }
+    if ($classification === 'Executive Officers') {
+        return 'Executives';
+    }
+    return preg_replace('/ (?:Head|Co Head|Co-head|Co-Head|Member)$/', '', $position);
+}
+
+function daluyan_user_can_review_dtn(array $user): bool
+{
+    return daluyan_user_can($user, 'dtn.review')
+        || (($user['role'] ?? '') === 'officer'
+            && daluyan_user_has_assignment($user, 'CommAIRS')
+            && in_array($user['position'] ?? '', ['Secretary General', 'Deputy Secretary General', 'CommAIRS Head'], true));
 }
 
 function daluyan_require_permission(string $permission): array
@@ -189,11 +294,13 @@ function daluyan_committee_directory(): array
 {
     $statement = daluyan_db()->query(
         'SELECT c.committee_key AS committeeKey, c.full_title AS name, c.icon,
-                u.id AS memberId, u.name AS memberName, u.email, u.position, u.active
+                u.id AS memberId, u.name AS memberName, u.email, u.position,
+                u.directory_order AS directoryOrder, u.active
          FROM committees c
          LEFT JOIN user_committees uc ON uc.committee_key = c.committee_key
          LEFT JOIN users u ON u.id = uc.user_id AND u.directory_visible = 1
-         ORDER BY c.full_title, c.committee_key, u.name, u.id'
+             AND (u.directory_category <> \'Executives\' OR c.committee_key = \'Executives\')
+         ORDER BY c.full_title, c.committee_key, u.directory_order, u.id'
     );
 
     $committees = [];
@@ -213,6 +320,7 @@ function daluyan_committee_directory(): array
                 'name' => (string) $row['memberName'],
                 'email' => (string) $row['email'],
                 'position' => (string) $row['position'],
+                'directoryOrder' => (int) $row['directoryOrder'],
                 'active' => (bool) $row['active']
             ];
         }
@@ -338,8 +446,14 @@ function daluyan_workspace_data(array $user, int $days = 30): array
 
     $dtnScope = daluyan_scope_predicate($user, 'dtn', 'd.requester_id');
     $statement = $connection->prepare(
-        'SELECT d.id, d.request_code AS code, d.subject, d.committee_key AS committee,
-                d.requester_email AS requesterEmail, d.status, d.created_at AS createdAt
+        'SELECT d.id, d.request_code AS code, d.assigned_dtn AS assignedDtn,
+                d.subject, d.document_type AS documentType, d.project_title AS projectTitle,
+                d.purpose, d.requestor_name AS requestorName,
+                d.requestor_classification AS classification, d.requestor_position AS position,
+                COALESCE(d.committee_key, d.requestor_classification) AS committee,
+                d.requester_email AS requesterEmail, d.status, d.remarks,
+                d.confirmation_sent_at AS confirmationSentAt, d.release_sent_at AS releaseSentAt,
+                d.created_at AS createdAt
          FROM dtn_requests d
          WHERE ' . $dtnScope['sql'] . '
          ORDER BY d.created_at DESC, d.id DESC'
@@ -368,8 +482,9 @@ function daluyan_workspace_data(array $user, int $days = 30): array
             'SELECT u.name, u.email, u.position
              FROM users u JOIN user_committees uc ON uc.user_id = u.id
              WHERE uc.committee_key = :committee AND u.active = 1
+               AND u.directory_category <> \'Executives\'
              GROUP BY u.id, u.name, u.email, u.position
-             ORDER BY u.name'
+             ORDER BY u.directory_order, u.id'
         );
         $statement->execute(['committee' => 'CommAIRS']);
         $members = $statement->fetchAll();
@@ -461,46 +576,166 @@ function daluyan_clear_login_attempts(string $key): void
     $statement->execute(['attempt_key' => $key]);
 }
 
-function daluyan_create_dtn_request(array $user, string $subject, string $committee, string $requesterEmail, string $description): array
+function daluyan_create_dtn_request(array $user, array $request): array
 {
     $connection = daluyan_db();
-    $requester = daluyan_find_user_by_email($requesterEmail);
-    if ($requester === null) {
-        throw new DomainException('The requesting email is not in the council account list.');
+    $classification = $request['classification'];
+    $position = $request['position'];
+    $committee = daluyan_dtn_requestor_committee($classification, $position);
+    if (!in_array($request['documentType'], daluyan_dtn_document_types(), true)) {
+        throw new DomainException('The document type is invalid.');
     }
+    $code = 'SSC-REQ-' . strtoupper(bin2hex(random_bytes(6)));
+    $statement = $connection->prepare(
+        'INSERT INTO dtn_requests
+            (request_code, subject, committee_key, requester_id, requester_email, description,
+             requestor_name, requestor_classification, requestor_position, document_type,
+             project_title, purpose, privacy_consent, submitted_by, status)
+         VALUES
+            (:code, :subject, :committee, :requester_id, :requester_email, :description,
+             :requestor_name, :classification, :position, :document_type,
+             :project_title, :purpose, 1, :submitted_by, \'pending\')'
+    );
+    $statement->execute([
+        'code' => $code,
+        'subject' => $request['projectTitle'],
+        'committee' => $committee,
+        'requester_id' => $user['id'],
+        'requester_email' => $user['email'],
+        'description' => $request['purpose'],
+        'requestor_name' => $request['requestorName'],
+        'classification' => $classification,
+        'position' => $position,
+        'document_type' => $request['documentType'],
+        'project_title' => $request['projectTitle'],
+        'purpose' => $request['purpose'],
+        'submitted_by' => $user['id']
+    ]);
+    return [
+        'id' => (int) $connection->lastInsertId(),
+        'code' => $code,
+        'email' => $user['email'],
+        'projectTitle' => $request['projectTitle'],
+        'status' => 'pending',
+        'createdAt' => gmdate(DATE_ATOM)
+    ];
+}
+
+function daluyan_review_dtn_request(array $reviewer, int $requestId, string $decision, string $remarks): array
+{
+    if (!in_array($decision, ['release', 'reject'], true)) {
+        throw new DomainException('Select a valid DTN review decision.');
+    }
+    if ($decision === 'reject' && $remarks === '') {
+        throw new DomainException('Add a reason before rejecting a DTN request.');
+    }
+    $connection = daluyan_db();
     $connection->beginTransaction();
     try {
-        $year = (int) gmdate('Y');
-        $statement = $connection->prepare('INSERT IGNORE INTO dtn_sequences (sequence_year, next_number) VALUES (:year, 1)');
-        $statement->execute(['year' => $year]);
-        $statement = $connection->prepare('SELECT next_number FROM dtn_sequences WHERE sequence_year = :year FOR UPDATE');
-        $statement->execute(['year' => $year]);
-        $number = (int) $statement->fetchColumn();
-        $statement = $connection->prepare('UPDATE dtn_sequences SET next_number = :next_number WHERE sequence_year = :year');
-        $statement->execute(['next_number' => $number + 1, 'year' => $year]);
-        $code = sprintf('SSC-UIM-%d-%04d', $year, $number);
+        $statement = $connection->prepare('SELECT id, status FROM dtn_requests WHERE id = :id FOR UPDATE');
+        $statement->execute(['id' => $requestId]);
+        $request = $statement->fetch();
+        if (!is_array($request)) {
+            throw new DomainException('DTN request was not found.');
+        }
+        if ($request['status'] !== 'pending') {
+            throw new DomainException('This DTN request has already been reviewed.');
+        }
+
+        $assignedDtn = null;
+        if ($decision === 'release') {
+            $year = (int) gmdate('Y');
+            $statement = $connection->prepare('INSERT IGNORE INTO dtn_sequences (sequence_year, next_number) VALUES (:year, 1)');
+            $statement->execute(['year' => $year]);
+            $statement = $connection->prepare('SELECT next_number FROM dtn_sequences WHERE sequence_year = :year FOR UPDATE');
+            $statement->execute(['year' => $year]);
+            $number = (int) $statement->fetchColumn();
+            $statement = $connection->prepare('UPDATE dtn_sequences SET next_number = :next_number WHERE sequence_year = :year');
+            $statement->execute(['next_number' => $number + 1, 'year' => $year]);
+            $assignedDtn = sprintf('SSC-UIM-%d-%04d', $year, $number);
+        }
+
+        $status = $decision === 'release' ? 'released' : 'rejected';
         $statement = $connection->prepare(
-            'INSERT INTO dtn_requests (request_code, subject, committee_key, requester_id, requester_email, description, submitted_by)
-             VALUES (:code, :subject, :committee, :requester_id, :requester_email, :description, :submitted_by)'
+            'UPDATE dtn_requests
+             SET status = :status, assigned_dtn = :assigned_dtn, remarks = :remarks,
+                 reviewed_by = :reviewed_by, reviewed_at = UTC_TIMESTAMP()
+             WHERE id = :id AND status = \'pending\''
         );
         $statement->execute([
-            'code' => $code,
-            'subject' => $subject,
-            'committee' => $committee,
-            'requester_id' => $requester['id'],
-            'requester_email' => $requesterEmail,
-            'description' => $description,
-            'submitted_by' => $user['id']
+            'status' => $status,
+            'assigned_dtn' => $assignedDtn,
+            'remarks' => $remarks,
+            'reviewed_by' => $reviewer['id'],
+            'id' => $requestId
         ]);
-        $requestId = (int) $connection->lastInsertId();
         $connection->commit();
-        return ['id' => $requestId, 'code' => $code, 'subject' => $subject, 'committee' => $committee, 'status' => 'submitted', 'createdAt' => gmdate(DATE_ATOM)];
+        return ['id' => $requestId, 'status' => $status, 'assignedDtn' => $assignedDtn];
     } catch (Throwable $error) {
         if ($connection->inTransaction()) {
             $connection->rollBack();
         }
         throw $error;
     }
+}
+
+function daluyan_send_dtn_notification(int $requestId, string $type): bool
+{
+    if (!in_array($type, ['confirmation', 'release', 'rejection'], true)) {
+        throw new DomainException('Notification type is invalid.');
+    }
+    $statement = daluyan_db()->prepare(
+        'SELECT request_code AS code, requester_email AS email, requestor_name AS name,
+                requestor_classification AS classification, requestor_position AS position,
+                document_type AS documentType, project_title AS projectTitle, purpose,
+                status, assigned_dtn AS assignedDtn, remarks,
+                confirmation_sent_at AS confirmationSentAt, release_sent_at AS releaseSentAt,
+                rejection_sent_at AS rejectionSentAt,
+                created_at AS createdAt
+         FROM dtn_requests WHERE id = :id'
+    );
+    $statement->execute(['id' => $requestId]);
+    $request = $statement->fetch();
+    if (!is_array($request)) {
+        throw new DomainException('DTN request was not found.');
+    }
+    if (($type === 'release' && $request['status'] !== 'released')
+        || ($type === 'rejection' && $request['status'] !== 'rejected')
+        || ($type === 'confirmation' && !in_array($request['status'], ['pending', 'released', 'rejected'], true))) {
+        throw new DomainException('This notification does not match the request status.');
+    }
+    $sentAtColumn = [
+        'confirmation' => 'confirmationSentAt',
+        'release' => 'releaseSentAt',
+        'rejection' => 'rejectionSentAt'
+    ][$type];
+    if ($request[$sentAtColumn] !== null) {
+        throw new DomainException('This notification has already been sent.');
+    }
+
+    $sender = getenv('DALUYAN_MAIL_FROM');
+    if (!function_exists('mail') || !is_string($sender) || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
+        return false;
+    }
+    $subject = $type === 'confirmation'
+        ? 'DTN request received: ' . $request['code']
+        : ($type === 'release' ? 'DTN released: ' . $request['assignedDtn'] : 'DTN request update: ' . $request['code']);
+    $body = $type === 'confirmation'
+        ? "Hello {$request['name']},\r\n\r\nA copy of your SSC Document Tracking Number request is below. It is pending Secretariat review.\r\n\r\nRequest reference: {$request['code']}\r\nSubmitted: {$request['createdAt']}\r\nRequestor: {$request['name']}\r\nEmail: {$request['email']}\r\nClassification: {$request['classification']}\r\nPosition: " . (!empty($request['position']) ? $request['position'] : 'Not applicable') . "\r\nDocument type: {$request['documentType']}\r\nProject/activity: {$request['projectTitle']}\r\nPurpose: {$request['purpose']}\r\nPrivacy consent: Acknowledged\r\nStatus: PENDING\r\n\r\nYou will receive another email when the request is released.\r\n"
+        : ($type === 'release'
+            ? "Hello {$request['name']},\r\n\r\nYour SSC Document Tracking Number request has been reviewed and released.\r\n\r\nDocument Tracking Number: {$request['assignedDtn']}\r\nRequest reference: {$request['code']}\r\nDocument: {$request['documentType']}\r\nProject/activity: {$request['projectTitle']}\r\nSecretariat remarks: " . ($request['remarks'] !== '' ? $request['remarks'] : 'None') . "\r\n"
+            : "Hello {$request['name']},\r\n\r\nYour SSC Document Tracking Number request was not approved.\r\n\r\nRequest reference: {$request['code']}\r\nDocument: {$request['documentType']}\r\nProject/activity: {$request['projectTitle']}\r\nSecretariat remarks: " . ($request['remarks'] !== '' ? $request['remarks'] : 'No reason was recorded.') . "\r\n");
+    $headers = "From: {$sender}\r\nContent-Type: text/plain; charset=UTF-8";
+    $sent = mail((string) $request['email'], $subject, $body, $headers);
+    if ($sent) {
+        $field = [
+            'confirmation' => 'confirmation_sent_at',
+            'release' => 'release_sent_at',
+            'rejection' => 'rejection_sent_at'
+        ][$type];
+        daluyan_db()->exec('UPDATE dtn_requests SET ' . $field . ' = UTC_TIMESTAMP() WHERE id = ' . (int) $requestId);
+    }
+    return $sent;
 }
 
 function daluyan_submit_attendance_entry(array $user, array $officer, string $event, string $venue, string $status): array
@@ -705,22 +940,37 @@ function daluyan_import_mechanism_records(array $user, string $mechanism, array 
             }
 
             if ($mechanism === 'dtn') {
-                $subject = daluyan_import_required_text($row, 'subject', $rowNumber, 200);
-                $committee = daluyan_import_required_text($row, 'committee', $rowNumber, 40);
+                $requestorName = daluyan_import_required_text($row, 'requestorName', $rowNumber, 200);
+                $classification = daluyan_import_required_text($row, 'classification', $rowNumber, 40);
+                $position = trim((string) ($row['position'] ?? ''));
                 $email = strtolower(daluyan_import_required_text($row, 'requesterEmail', $rowNumber, 254));
-                $description = daluyan_import_required_text($row, 'description', $rowNumber, 2000);
-                $status = daluyan_import_status($row, 'status', $rowNumber, ['submitted', 'approved', 'rejected']);
-                if (!in_array($committee, ['CommAIRS', 'CommCREL', 'CommFIMA', 'CommPROL'], true)
+                $documentType = daluyan_import_required_text($row, 'documentType', $rowNumber, 100);
+                $projectTitle = daluyan_import_required_text($row, 'projectTitle', $rowNumber, 200);
+                $purpose = daluyan_import_required_text($row, 'purpose', $rowNumber, 2000);
+                $privacyConsent = filter_var($row['privacyConsent'] ?? null, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                if ($privacyConsent !== true) {
+                    throw new DomainException('Row ' . $rowNumber . ': privacyConsent must be true.');
+                }
+                try {
+                    $committee = daluyan_dtn_requestor_committee($classification, $position);
+                } catch (DomainException $error) {
+                    throw new DomainException('Row ' . $rowNumber . ': ' . $error->getMessage());
+                }
+                if (!in_array($documentType, daluyan_dtn_document_types(), true)
                     || !filter_var($email, FILTER_VALIDATE_EMAIL)
                     || !str_ends_with($email, '@g.batstate-u.edu.ph')) {
-                    throw new DomainException('Row ' . $rowNumber . ': committee or requesterEmail is invalid.');
+                    throw new DomainException('Row ' . $rowNumber . ': documentType or requesterEmail is invalid.');
                 }
                 $requester = daluyan_find_user_by_email($email);
                 if ($requester === null || empty($requester['active'])) {
                     throw new DomainException('Row ' . $rowNumber . ': requesterEmail is not an active council account.');
                 }
-                daluyan_import_require_committee_scope($user, $requester, $committee, $rowNumber);
-                $normalizedRows[] = compact('subject', 'committee', 'email', 'description', 'status', 'requester');
+                if ($committee !== null) {
+                    daluyan_import_require_committee_scope($user, $requester, $committee, $rowNumber);
+                } elseif (($user['role'] ?? '') !== 'adviser') {
+                    throw new DomainException('Row ' . $rowNumber . ': only an adviser may import a College Governors request.');
+                }
+                $normalizedRows[] = compact('requestorName', 'classification', 'position', 'email', 'documentType', 'projectTitle', 'purpose', 'privacyConsent', 'requester', 'committee');
                 continue;
             }
 
@@ -759,28 +1009,32 @@ function daluyan_import_mechanism_records(array $user, string $mechanism, array 
         }
 
         if ($mechanism === 'dtn') {
-            $year = (int) gmdate('Y');
-            $statement = $connection->prepare('INSERT IGNORE INTO dtn_sequences (sequence_year, next_number) VALUES (:year, 1)');
-            $statement->execute(['year' => $year]);
-            $statement = $connection->prepare('SELECT next_number FROM dtn_sequences WHERE sequence_year = :year FOR UPDATE');
-            $statement->execute(['year' => $year]);
-            $number = (int) $statement->fetchColumn();
-            $statement = $connection->prepare('UPDATE dtn_sequences SET next_number = :next_number WHERE sequence_year = :year');
-            $statement->execute(['next_number' => $number + count($normalizedRows), 'year' => $year]);
             $statement = $connection->prepare(
-                'INSERT INTO dtn_requests (request_code, subject, committee_key, requester_id, requester_email, description, submitted_by, status)
-                 VALUES (:code, :subject, :committee, :requester_id, :requester_email, :description, :submitted_by, :status)'
+                'INSERT INTO dtn_requests
+                    (request_code, subject, committee_key, requester_id, requester_email, description,
+                     requestor_name, requestor_classification, requestor_position, document_type,
+                     project_title, purpose, privacy_consent, submitted_by, status)
+                 VALUES
+                    (:code, :subject, :committee, :requester_id, :requester_email, :description,
+                     :requestor_name, :classification, :position, :document_type,
+                     :project_title, :purpose, :privacy_consent, :submitted_by, \'pending\')'
             );
-            foreach ($normalizedRows as $index => $row) {
+            foreach ($normalizedRows as $row) {
                 $statement->execute([
-                    'code' => sprintf('SSC-UIM-%d-%04d', $year, $number + $index),
-                    'subject' => $row['subject'],
+                    'code' => 'SSC-REQ-' . strtoupper(bin2hex(random_bytes(6))),
+                    'subject' => $row['projectTitle'],
                     'committee' => $row['committee'],
                     'requester_id' => $row['requester']['id'],
                     'requester_email' => $row['email'],
-                    'description' => $row['description'],
-                    'submitted_by' => $user['id'],
-                    'status' => $row['status']
+                    'description' => $row['purpose'],
+                    'requestor_name' => $row['requestorName'],
+                    'classification' => $row['classification'],
+                    'position' => $row['position'],
+                    'document_type' => $row['documentType'],
+                    'project_title' => $row['projectTitle'],
+                    'purpose' => $row['purpose'],
+                    'privacy_consent' => $row['privacyConsent'] ? 1 : 0,
+                    'submitted_by' => $user['id']
                 ]);
             }
         } elseif ($mechanism === 'duty') {
@@ -965,8 +1219,14 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
 
     $dtnScope = daluyan_scope_predicate($user, 'dtn', 'd.requester_id');
     $statement = $connection->prepare(
-        'SELECT d.id, d.request_code AS code, d.subject, d.committee_key AS committee,
-                d.requester_email AS requesterEmail, d.description, d.status, d.created_at AS createdAt
+        'SELECT d.id, d.request_code AS code, d.assigned_dtn AS assignedDtn,
+                d.subject, d.document_type AS documentType, d.project_title AS projectTitle,
+                d.purpose, d.requestor_name AS requestorName,
+                d.requestor_classification AS classification, d.requestor_position AS position,
+                COALESCE(d.committee_key, d.requestor_classification) AS committee,
+                d.requester_email AS requesterEmail, d.status, d.remarks,
+                d.confirmation_sent_at AS confirmationSentAt, d.release_sent_at AS releaseSentAt,
+                d.created_at AS createdAt
          FROM dtn_requests d
          WHERE ' . $dtnScope['sql'] . '
          ORDER BY d.created_at DESC, d.id DESC LIMIT 100'

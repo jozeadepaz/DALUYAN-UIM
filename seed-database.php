@@ -19,44 +19,58 @@ $connection = daluyan_db();
 $connection->beginTransaction();
 try {
     $insertUser = $connection->prepare(
-        'INSERT IGNORE INTO users (seed_key, name, email, role_key, position, directory_category, tag_color, icon, directory_visible, active)
-         VALUES (:seed_key, :name, :email, :role, :position, :category, :tag_color, :icon, 1, 0)'
+        'INSERT INTO users (seed_key, name, email, role_key, position, directory_category, directory_order, tag_color, icon, directory_visible, active)
+         VALUES (:seed_key, :name, :email, :role, :position, :category, :directory_order, :tag_color, :icon, 1, 0)
+         ON DUPLICATE KEY UPDATE name = VALUES(name), position = VALUES(position),
+             directory_category = VALUES(directory_category), directory_order = VALUES(directory_order),
+             tag_color = VALUES(tag_color), icon = VALUES(icon), directory_visible = 1'
     );
     $insertAssignment = $connection->prepare(
-        'INSERT IGNORE INTO user_committees (user_id, committee_key, is_primary)
-         SELECT id, :committee_key, :is_primary FROM users WHERE email = :email'
+        'INSERT INTO user_committees (user_id, committee_key, is_primary)
+         SELECT id, :committee_key, :is_primary FROM users WHERE email = :email
+         ON DUPLICATE KEY UPDATE is_primary = VALUES(is_primary)'
     );
 
+    $emails = [];
     foreach ($people as $person) {
         $category = (string) $person['category'];
-        $role = $category === 'Executives' ? 'executive' : 'officer';
-        $primaryCommittee = $category === 'Executives' ? 'Executives' : $category;
         $email = strtolower((string) $person['email']);
+        $emails[] = $email;
         $insertUser->execute([
             'seed_key' => (string) $person['id'],
             'name' => $person['name'],
             'email' => $email,
-            'role' => $role,
+            'role' => $person['roleKey'],
             'position' => $person['role'],
             'category' => $category,
+            'directory_order' => (int) $person['directoryOrder'],
             'tag_color' => $person['tagColor'],
             'icon' => $person['icon']
         ]);
-        $insertAssignment->execute(['committee_key' => $primaryCommittee, 'is_primary' => 1, 'email' => $email]);
+    }
 
-        $secondaryCommittee = match ($email) {
-            '24-73629@g.batstate-u.edu.ph', '25-70913@g.batstate-u.edu.ph', '24-74935@g.batstate-u.edu.ph' => 'CommFIMA',
-            '23-74736@g.batstate-u.edu.ph' => 'CommCREL',
-            default => null
-        };
-        if ($secondaryCommittee !== null && $secondaryCommittee !== $primaryCommittee) {
-            $insertAssignment->execute(['committee_key' => $secondaryCommittee, 'is_primary' => 0, 'email' => $email]);
+    $deleteAssignments = $connection->prepare(
+        'DELETE uc FROM user_committees uc
+         JOIN users u ON u.id = uc.user_id
+         WHERE u.email IN (' . implode(', ', array_fill(0, count($emails), '?')) . ')'
+    );
+    $deleteAssignments->execute($emails);
+
+    foreach ($people as $person) {
+        $email = strtolower((string) $person['email']);
+        foreach ($person['assignments'] as $committeeKey) {
+            $insertAssignment->execute([
+                'committee_key' => $committeeKey,
+                'is_primary' => $committeeKey === $person['committeeKey'] ? 1 : 0,
+                'email' => $email
+            ]);
         }
     }
 
     $insertAdviser = $connection->prepare(
-        "INSERT IGNORE INTO users (seed_key, name, email, role_key, position, directory_category, tag_color, icon, directory_visible, active)
-         VALUES ('adviser-dyemnah-bentir', 'Dr. Dyemnah Inasiah P. Bentir', 'dyemnahinasiah.bentir@g.batstate-u.edu.ph', 'adviser', 'SSC Faculty Adviser', 'Adviser', 'brandAmber', 'fa-user-tie', 0, 0)"
+        "INSERT INTO users (seed_key, name, email, role_key, position, directory_category, directory_order, tag_color, icon, directory_visible, active)
+         VALUES ('adviser-dyemnah-bentir', 'Dr. Dyemnah Inasiah P. Bentir', 'dyemnahinasiah.bentir@g.batstate-u.edu.ph', 'adviser', 'SSC Faculty Adviser', 'Adviser', 75, 'brandAmber', 'fa-user-tie', 1, 0)
+         ON DUPLICATE KEY UPDATE directory_order = VALUES(directory_order), directory_visible = 1"
     );
     $insertAdviser->execute();
     $insertAssignment->execute(['committee_key' => 'Adviser', 'is_primary' => 1, 'email' => 'dyemnahinasiah.bentir@g.batstate-u.edu.ph']);

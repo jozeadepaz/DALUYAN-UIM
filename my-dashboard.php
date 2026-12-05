@@ -321,7 +321,7 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
     function statusBadge(value) {
       const status = String(value ?? '');
       const variant = ['pending', 'submitted'].includes(status.toLowerCase()) ? ' is-pending'
-        : ['complete', 'approved'].includes(status.toLowerCase()) ? ' is-complete' : '';
+        : ['complete', 'approved', 'released'].includes(status.toLowerCase()) ? ' is-complete' : '';
       return `<span class="status-tag${variant}">${escapeHtml(status.replaceAll('_', ' '))}</span>`;
     }
 
@@ -341,8 +341,8 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
         'No attendance records are available in this period.');
 
       renderTable(document.getElementById('dtn-table'),
-        ['Request', 'Subject', 'Requester', 'Committee', 'Status', 'Submitted'],
-        workspace.dtnRequests.map(item => `<tr><td>${escapeHtml(item.code)}</td><td>${escapeHtml(item.subject)}</td><td>${escapeHtml(item.requesterEmail)}</td><td>${escapeHtml(item.committee)}</td><td>${statusBadge(item.status)}</td><td>${formatDate(item.createdAt)}</td></tr>`),
+        ['Request / DTN', 'Document', 'Requestor', 'Classification', 'Status', 'Submitted'],
+        workspace.dtnRequests.map(item => `<tr><td>${escapeHtml(item.code)}${item.assignedDtn ? `<br><strong class="font-mono text-emerald-300">${escapeHtml(item.assignedDtn)}</strong>` : ''}</td><td>${escapeHtml(item.documentType)}<br><span class="subtle">${escapeHtml(item.projectTitle)}</span></td><td>${escapeHtml(item.requestorName)}<br><span class="subtle">${escapeHtml(item.requesterEmail)}</span></td><td>${escapeHtml(item.classification)}${item.position ? `<br><span class="subtle">${escapeHtml(item.position)}</span>` : ''}</td><td>${statusBadge(item.status)}</td><td>${formatDate(item.createdAt)}</td></tr>`),
         'No DTN requests are available in your access scope.');
 
       const canViewLeave = currentUser.role === 'adviser' || workspace.scope.canManageCommAirs;

@@ -66,7 +66,7 @@ executive_dashboard_page_start('records', 'Recent records', 'Council record regi
     const rows = filtered.map(item => {
       const status = item.status.toLowerCase();
       const statusClass = ['pending', 'submitted', 'under_review'].includes(status) ? ' is-pending'
-        : ['approved', 'complete', 'completed'].includes(status) ? ' is-complete' : '';
+        : ['approved', 'released', 'complete', 'completed'].includes(status) ? ' is-complete' : '';
       return `<tr>
         <td><span class="status-tag">${window.execDashboardEscape(item.type)}</span></td>
         <td class="font-medium text-slate-100">${window.execDashboardEscape(item.subject)}</td>

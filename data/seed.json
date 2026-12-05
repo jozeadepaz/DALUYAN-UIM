@@ -1,29 +1,1197 @@
 [
-  {"id":1,"name":"JC Zylene Castillo Villacrusis","role":"President","category":"Executives","committee":"Higher Executive","email":"24-71097@g.batstate-u.edu.ph","tagColor":"brandCyan","icon":"fa-crown"},
-  {"id":2,"name":"Mark Regan Carandang Derain","role":"Vice President for Internal Affairs","category":"Executives","committee":"Higher Executive","email":"23-70259@g.batstate-u.edu.ph","tagColor":"brandOrange","icon":"fa-building-user"},
-  {"id":3,"name":"Saverah Jhoy H. Villafranca","role":"Vice President for External Affairs","category":"Executives","committee":"Higher Executive","email":"23-74736@g.batstate-u.edu.ph","tagColor":"brandAmber","icon":"fa-globe"},
-  {"id":4,"name":"Carl Steven Tengco Pepino","role":"Secretary General (Facilitating Officer)","category":"CommAIRS","committee":"Committee on Archival Information and Records Security","email":"24-79599@g.batstate-u.edu.ph","tagColor":"brandCyan","icon":"fa-user-gear"},
-  {"id":5,"name":"Lhenjamin Pangindian Binauhan","role":"Deputy Secretary General (Facilitating Officer)","category":"CommAIRS","committee":"Committee on Archival Information and Records Security","email":"25-79132@g.batstate-u.edu.ph","tagColor":"brandCyan","icon":"fa-user-pen"},
-  {"id":6,"name":"Matt Jezrel Pabiran Magno","role":"CommAIRS Head","category":"CommAIRS","committee":"Committee on Archival Information and Records Security","email":"25-70745@g.batstate-u.edu.ph","tagColor":"brandCyan","icon":"fa-user-shield"},
-  {"id":7,"name":"Cyrene Mae Cabasis Salanguit","role":"CommAIRS Member","category":"CommAIRS","committee":"Committee on Archival Information and Records Security","email":"23-77983@g.batstate-u.edu.ph","tagColor":"brandCyan","icon":"fa-user"},
-  {"id":8,"name":"Mira Kristen Mendoza Tams","role":"CommAIRS Member","category":"CommAIRS","committee":"Committee on Archival Information and Records Security","email":"25-76881@g.batstate-u.edu.ph","tagColor":"brandCyan","icon":"fa-user"},
-  {"id":9,"name":"Ara Kyla Masongsong Locion","role":"CommAIRS Member","category":"CommAIRS","committee":"Committee on Archival Information and Records Security","email":"25-79279@g.batstate-u.edu.ph","tagColor":"brandCyan","icon":"fa-user"},
-  {"id":10,"name":"Lance Josef Carumba Balondo","role":"Finance Officer (Facilitating Officer)","category":"CommCREL","committee":"Committee on Community Relations and External Linkages","email":"24-73629@g.batstate-u.edu.ph","tagColor":"brandTeal","icon":"fa-coins"},
-  {"id":11,"name":"Juliana Marie Cabasis Salanguit","role":"Deputy Finance Officer (Facilitating Officer)","category":"CommCREL","committee":"Committee on Community Relations and External Linkages","email":"25-70913@g.batstate-u.edu.ph","tagColor":"brandTeal","icon":"fa-wallet"},
-  {"id":12,"name":"Carla Jane Ramos Ferrer","role":"Auditor (Facilitating Officer)","category":"CommCREL","committee":"Committee on Community Relations and External Linkages","email":"24-74935@g.batstate-u.edu.ph","tagColor":"brandTeal","icon":"fa-file-invoice-dollar"},
-  {"id":13,"name":"Kristine Panaligan De Torres","role":"CommCREL Head","category":"CommCREL","committee":"Committee on Community Relations and External Linkages","email":"23-74163@g.batstate-u.edu.ph","tagColor":"brandTeal","icon":"fa-handshake"},
-  {"id":14,"name":"Mica Grace L. Rivera","role":"CommCREL Member","category":"CommCREL","committee":"Committee on Community Relations and External Linkages","email":"24-70272@g.batstate-u.edu.ph","tagColor":"brandTeal","icon":"fa-user"},
-  {"id":15,"name":"Alyssa Marie Barrera Collarin","role":"CommCREL Member","category":"CommCREL","committee":"Committee on Community Relations and External Linkages","email":"24-71936@g.batstate-u.edu.ph","tagColor":"brandTeal","icon":"fa-user"},
-  {"id":16,"name":"Ma. Katrina Angeline Bautista Arada","role":"CommCREL Member","category":"CommCREL","committee":"Committee on Community Relations and External Linkages","email":"24-77395@g.batstate-u.edu.ph","tagColor":"brandTeal","icon":"fa-user"},
-  {"id":17,"name":"Aleah Kyle Gomez Delos Santos","role":"CommFIMA Head","category":"CommFIMA","committee":"Committee on Financial Management and Audit","email":"24-76154@g.batstate-u.edu.ph","tagColor":"brandOrange","icon":"fa-chart-pie"},
-  {"id":18,"name":"Julie Anne Gumela Esteron","role":"CommFIMA Co-Head","category":"CommFIMA","committee":"Committee on Financial Management and Audit","email":"24-73957@g.batstate-u.edu.ph","tagColor":"brandOrange","icon":"fa-chart-line"},
-  {"id":19,"name":"Ann Marielle Cabingan De Roxas","role":"CommFIMA Member","category":"CommFIMA","committee":"Committee on Financial Management and Audit","email":"23-78402@g.batstate-u.edu.ph","tagColor":"brandOrange","icon":"fa-user"},
-  {"id":20,"name":"Dame Andrei Garcia Panoy","role":"CommFIMA Member","category":"CommFIMA","committee":"Committee on Financial Management and Audit","email":"23-79590@g.batstate-u.edu.ph","tagColor":"brandOrange","icon":"fa-user"},
-  {"id":21,"name":"Zeth Ramzy Anchorez Pagcaliwagan","role":"CommFIMA Member","category":"CommFIMA","committee":"Committee on Financial Management and Audit","email":"23-78913@g.batstate-u.edu.ph","tagColor":"brandOrange","icon":"fa-user"},
-  {"id":22,"name":"Roland Flores Rivera","role":"CommFIMA Member","category":"CommFIMA","committee":"Committee on Financial Management and Audit","email":"23-73217@g.batstate-u.edu.ph","tagColor":"brandOrange","icon":"fa-user"},
-  {"id":23,"name":"Jescelle Mae Sanchez Soriano","role":"Business Manager (Facilitating Officer)","category":"CommPROL","committee":"Committee on Procurement and Logistics","email":"23-79698@g.batstate-u.edu.ph","tagColor":"brandAmber","icon":"fa-boxes-packing"},
-  {"id":24,"name":"Jean Clouie Mendoza Tabiolo","role":"CommPROL Head","category":"CommPROL","committee":"Committee on Procurement and Logistics","email":"24-76491@g.batstate-u.edu.ph","tagColor":"brandAmber","icon":"fa-truck-ramp-box"},
-  {"id":25,"name":"Jilleana Gonzaga Cabadin","role":"CommPROL Member","category":"CommPROL","committee":"Committee on Procurement and Logistics","email":"25-76248@g.batstate-u.edu.ph","tagColor":"brandAmber","icon":"fa-user"},
-  {"id":26,"name":"Dorina Reyes Cables","role":"CommPROL Member","category":"CommPROL","committee":"Committee on Procurement and Logistics","email":"23-73079@g.batstate-u.edu.ph","tagColor":"brandAmber","icon":"fa-user"},
-  {"id":27,"name":"Aldrin Tabuena De Verla","role":"CommPROL Member","category":"CommPROL","committee":"Committee on Procurement and Logistics","email":"26-72633@g.batstate-u.edu.ph","tagColor":"brandAmber","icon":"fa-user"}
+    {
+        "id":  "profile-2026-27-001",
+        "name":  "JC Zylene Castillo Villacrusis",
+        "email":  "24-71097@g.batstate-u.edu.ph",
+        "role":  "President",
+        "roleKey":  "higher_executive",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  1,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-002",
+        "name":  "Mark Regan Carandang Derain",
+        "email":  "23-70259@g.batstate-u.edu.ph",
+        "role":  "Vice President for Internal Affairs",
+        "roleKey":  "higher_executive",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  2,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives",
+                            "CommAACE",
+                            "CommSDG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-003",
+        "name":  "Saverah Jhoy H. Villafranca",
+        "email":  "23-74736@g.batstate-u.edu.ph",
+        "role":  "Vice President for External Affairs",
+        "roleKey":  "higher_executive",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  3,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives",
+                            "CommCREL",
+                            "CommDRRM",
+                            "CommSSG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-004",
+        "name":  "Carl Steven Tengco Pepino",
+        "email":  "24-79599@g.batstate-u.edu.ph",
+        "role":  "Secretary General",
+        "roleKey":  "executive",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  4,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives",
+                            "CommAIRS"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-005",
+        "name":  "Lhenjamin Pangindian Binauhan",
+        "email":  "25-79132@g.batstate-u.edu.ph",
+        "role":  "Deputy Secretary General",
+        "roleKey":  "executive",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  5,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives",
+                            "CommAIRS"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-006",
+        "name":  "Lance Josef Carumba Balondo",
+        "email":  "24-73629@g.batstate-u.edu.ph",
+        "role":  "Finance Officer",
+        "roleKey":  "executive",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  6,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives",
+                            "CommCREL"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-007",
+        "name":  "Juliana Marie Cabasis Salanguit",
+        "email":  "25-70913@g.batstate-u.edu.ph",
+        "role":  "Deputy Finance Officer",
+        "roleKey":  "executive",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  7,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives",
+                            "CommCREL"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-008",
+        "name":  "Carla Jane Ramos Ferrer",
+        "email":  "24-74935@g.batstate-u.edu.ph",
+        "role":  "Auditor",
+        "roleKey":  "executive",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  8,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives",
+                            "CommCREL"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-009",
+        "name":  "Zedrick Aquitania Comia",
+        "email":  "25-76272@g.batstate-u.edu.ph",
+        "role":  "Public Relations Officer",
+        "roleKey":  "executive",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  9,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-010",
+        "name":  "Jescelle Mae Sanchez Soriano",
+        "email":  "23-79698@g.batstate-u.edu.ph",
+        "role":  "Business Manager",
+        "roleKey":  "executive",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  10,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives",
+                            "CommPROL"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-011",
+        "name":  "Immanuel Arman Lagrisola Aguinaldo",
+        "email":  "25-73244@g.batstate-u.edu.ph",
+        "role":  "CABEIHM Governor",
+        "roleKey":  "governor",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  11,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-012",
+        "name":  "Angel Mikaila De Villa Alvizo",
+        "email":  "23-77088@g.batstate-u.edu.ph",
+        "role":  "CAS Governor",
+        "roleKey":  "governor",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  12,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-013",
+        "name":  "Randen Granados Lundag",
+        "email":  "23-77556@g.batstate-u.edu.ph",
+        "role":  "CCJE Governor",
+        "roleKey":  "governor",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  13,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-014",
+        "name":  "Robbie Andrei Del Valle Falces",
+        "email":  "23-74803@g.batstate-u.edu.ph",
+        "role":  "CHS Governor",
+        "roleKey":  "governor",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  14,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-015",
+        "name":  "Pzyrell Shayne Bautista Pulido",
+        "email":  "24-78437@g.batstate-u.edu.ph",
+        "role":  "CICS Governor",
+        "roleKey":  "governor",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  15,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-016",
+        "name":  "Prince Eljohn Lelis Ayo",
+        "email":  "24-79473@g.batstate-u.edu.ph",
+        "role":  "CTE Governor",
+        "roleKey":  "governor",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  16,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-017",
+        "name":  "Eunice Villanueva Vidal",
+        "email":  "eunice.vidal@g.batstate-u.edu.ph",
+        "role":  "Laboratory School Governor",
+        "roleKey":  "governor",
+        "category":  "Executives",
+        "committeeKey":  "Executives",
+        "committee":  "Higher Executive",
+        "directoryOrder":  17,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-crown",
+        "assignments":  [
+                            "Executives"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-018",
+        "name":  "Alfea Bernadette Servandil Bulasag",
+        "email":  "24-78776@g.batstate-u.edu.ph",
+        "role":  "Head",
+        "roleKey":  "committee_head",
+        "category":  "CommCAP",
+        "committeeKey":  "CommCAP",
+        "committee":  "Committee on Creative Arts and Publications",
+        "directoryOrder":  18,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-palette",
+        "assignments":  [
+                            "CommCAP"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-019",
+        "name":  "Stephanie Rivera Beltran",
+        "email":  "23-76101@g.batstate-u.edu.ph",
+        "role":  "Co Head",
+        "roleKey":  "committee_co_head",
+        "category":  "CommCAP",
+        "committeeKey":  "CommCAP",
+        "committee":  "Committee on Creative Arts and Publications",
+        "directoryOrder":  19,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-palette",
+        "assignments":  [
+                            "CommCAP"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-020",
+        "name":  "Kate Gabrielle Landicho Ferrer",
+        "email":  "24-70557@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommCAP",
+        "committeeKey":  "CommCAP",
+        "committee":  "Committee on Creative Arts and Publications",
+        "directoryOrder":  20,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-palette",
+        "assignments":  [
+                            "CommCAP"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-021",
+        "name":  "Karyl Faye Espiritu Bragado",
+        "email":  "24-78036@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommCAP",
+        "committeeKey":  "CommCAP",
+        "committee":  "Committee on Creative Arts and Publications",
+        "directoryOrder":  21,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-palette",
+        "assignments":  [
+                            "CommCAP"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-022",
+        "name":  "Thea Ysabel Cabog Manaog",
+        "email":  "26-73836@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommCAP",
+        "committeeKey":  "CommCAP",
+        "committee":  "Committee on Creative Arts and Publications",
+        "directoryOrder":  22,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-palette",
+        "assignments":  [
+                            "CommCAP"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-023",
+        "name":  "Faris Sarmiento Ramos",
+        "email":  "24-77840@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommCAP",
+        "committeeKey":  "CommCAP",
+        "committee":  "Committee on Creative Arts and Publications",
+        "directoryOrder":  23,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-palette",
+        "assignments":  [
+                            "CommCAP"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-024",
+        "name":  "Nataniel Mutas Mendoza",
+        "email":  "26-77449@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommCAP",
+        "committeeKey":  "CommCAP",
+        "committee":  "Committee on Creative Arts and Publications",
+        "directoryOrder":  24,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-palette",
+        "assignments":  [
+                            "CommCAP"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-025",
+        "name":  "Daniella Emmanuelle Dela Rama Javierto",
+        "email":  "24-77076@g.batstate-u.edu.ph",
+        "role":  "Head",
+        "roleKey":  "committee_head",
+        "category":  "CommVIDTO",
+        "committeeKey":  "CommVIDTO",
+        "committee":  "Committee on Video Documentation and Technical Operations",
+        "directoryOrder":  25,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-photo-film",
+        "assignments":  [
+                            "CommVIDTO"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-026",
+        "name":  "Lorenzo Jarhed Santos Catapang",
+        "email":  "26-77103@g.batstate-u.edu.ph",
+        "role":  "Co-head",
+        "roleKey":  "committee_co_head",
+        "category":  "CommVIDTO",
+        "committeeKey":  "CommVIDTO",
+        "committee":  "Committee on Video Documentation and Technical Operations",
+        "directoryOrder":  26,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-photo-film",
+        "assignments":  [
+                            "CommVIDTO"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-027",
+        "name":  "Aven Luke Kelly Inumerable Salas",
+        "email":  "24-73616@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommVIDTO",
+        "committeeKey":  "CommVIDTO",
+        "committee":  "Committee on Video Documentation and Technical Operations",
+        "directoryOrder":  27,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-photo-film",
+        "assignments":  [
+                            "CommVIDTO"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-028",
+        "name":  "Annielou S. Albento",
+        "email":  "23-76133@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommVIDTO",
+        "committeeKey":  "CommVIDTO",
+        "committee":  "Committee on Video Documentation and Technical Operations",
+        "directoryOrder":  28,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-photo-film",
+        "assignments":  [
+                            "CommVIDTO"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-029",
+        "name":  "Vivian Joy Gomez Zambal",
+        "email":  "23-72780@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommVIDTO",
+        "committeeKey":  "CommVIDTO",
+        "committee":  "Committee on Video Documentation and Technical Operations",
+        "directoryOrder":  29,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-photo-film",
+        "assignments":  [
+                            "CommVIDTO"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-030",
+        "name":  "Joana Marie S. Hernandez",
+        "email":  "23-72777@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommVIDTO",
+        "committeeKey":  "CommVIDTO",
+        "committee":  "Committee on Video Documentation and Technical Operations",
+        "directoryOrder":  30,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-photo-film",
+        "assignments":  [
+                            "CommVIDTO"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-031",
+        "name":  "Baby James Masangkay Aquino",
+        "email":  "25-75295@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommVIDTO",
+        "committeeKey":  "CommVIDTO",
+        "committee":  "Committee on Video Documentation and Technical Operations",
+        "directoryOrder":  31,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-photo-film",
+        "assignments":  [
+                            "CommVIDTO"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-032",
+        "name":  "Kristine Panaligan De Torres",
+        "email":  "23-74163@g.batstate-u.edu.ph",
+        "role":  "Head",
+        "roleKey":  "committee_head",
+        "category":  "CommCREL",
+        "committeeKey":  "CommCREL",
+        "committee":  "Committee on Community Relations and External Linkages",
+        "directoryOrder":  32,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-handshake",
+        "assignments":  [
+                            "CommCREL"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-033",
+        "name":  "Mica Grace L. Rivera",
+        "email":  "24-70272@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommCREL",
+        "committeeKey":  "CommCREL",
+        "committee":  "Committee on Community Relations and External Linkages",
+        "directoryOrder":  33,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-handshake",
+        "assignments":  [
+                            "CommCREL"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-034",
+        "name":  "Alyssa Marie Barrera Collarin",
+        "email":  "24-71936@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommCREL",
+        "committeeKey":  "CommCREL",
+        "committee":  "Committee on Community Relations and External Linkages",
+        "directoryOrder":  34,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-handshake",
+        "assignments":  [
+                            "CommCREL"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-035",
+        "name":  "Ma. Katrina Angeline Bautista Arada",
+        "email":  "24-77395@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommCREL",
+        "committeeKey":  "CommCREL",
+        "committee":  "Committee on Community Relations and External Linkages",
+        "directoryOrder":  35,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-handshake",
+        "assignments":  [
+                            "CommCREL"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-036",
+        "name":  "Zeus Andrei Ferma Dalisay",
+        "email":  "23-73314@g.batstate-u.edu.ph",
+        "role":  "Head",
+        "roleKey":  "committee_head",
+        "category":  "CommAACE",
+        "committeeKey":  "CommAACE",
+        "committee":  "Committee on Academic Affairs, Culture, and Events",
+        "directoryOrder":  36,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-calendar-days",
+        "assignments":  [
+                            "CommAACE"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-037",
+        "name":  "Alwin B. Macalalad",
+        "email":  "24-77122@g.batstate-u.edu.ph",
+        "role":  "Co-Head",
+        "roleKey":  "committee_co_head",
+        "category":  "CommAACE",
+        "committeeKey":  "CommAACE",
+        "committee":  "Committee on Academic Affairs, Culture, and Events",
+        "directoryOrder":  37,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-calendar-days",
+        "assignments":  [
+                            "CommAACE"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-038",
+        "name":  "Xyris Andrea Alicante Cudiamat",
+        "email":  "25-79153@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommAACE",
+        "committeeKey":  "CommAACE",
+        "committee":  "Committee on Academic Affairs, Culture, and Events",
+        "directoryOrder":  38,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-calendar-days",
+        "assignments":  [
+                            "CommAACE"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-039",
+        "name":  "Charlie Ogerio Zafra",
+        "email":  "24-76970@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommAACE",
+        "committeeKey":  "CommAACE",
+        "committee":  "Committee on Academic Affairs, Culture, and Events",
+        "directoryOrder":  39,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-calendar-days",
+        "assignments":  [
+                            "CommAACE"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-040",
+        "name":  "Faith B. Bacus",
+        "email":  "24-77841@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommAACE",
+        "committeeKey":  "CommAACE",
+        "committee":  "Committee on Academic Affairs, Culture, and Events",
+        "directoryOrder":  40,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-calendar-days",
+        "assignments":  [
+                            "CommAACE"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-041",
+        "name":  "Alexander B. Lasin",
+        "email":  "26-75991@g.batstat-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommAACE",
+        "committeeKey":  "CommAACE",
+        "committee":  "Committee on Academic Affairs, Culture, and Events",
+        "directoryOrder":  41,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-calendar-days",
+        "assignments":  [
+                            "CommAACE"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-042",
+        "name":  "Carl David Magsino Bachillar",
+        "email":  "26-75987@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommAACE",
+        "committeeKey":  "CommAACE",
+        "committee":  "Committee on Academic Affairs, Culture, and Events",
+        "directoryOrder":  42,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-calendar-days",
+        "assignments":  [
+                            "CommAACE"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-043",
+        "name":  "Jean Clouie Mendoza Tabiolo",
+        "email":  "24-76491@g.batstate-u.edu.ph",
+        "role":  "Head",
+        "roleKey":  "committee_head",
+        "category":  "CommPROL",
+        "committeeKey":  "CommPROL",
+        "committee":  "Committee on Procurement and Logistics",
+        "directoryOrder":  43,
+        "tagColor":  "brandAmber",
+        "icon":  "fa-boxes-packing",
+        "assignments":  [
+                            "CommPROL"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-044",
+        "name":  "Jilleana Gonzaga Cabadin",
+        "email":  "25-76248@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommPROL",
+        "committeeKey":  "CommPROL",
+        "committee":  "Committee on Procurement and Logistics",
+        "directoryOrder":  44,
+        "tagColor":  "brandAmber",
+        "icon":  "fa-boxes-packing",
+        "assignments":  [
+                            "CommPROL"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-045",
+        "name":  "Dorina Reyes Cables",
+        "email":  "23-73079@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommPROL",
+        "committeeKey":  "CommPROL",
+        "committee":  "Committee on Procurement and Logistics",
+        "directoryOrder":  45,
+        "tagColor":  "brandAmber",
+        "icon":  "fa-boxes-packing",
+        "assignments":  [
+                            "CommPROL"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-046",
+        "name":  "Aldrin Tabuena De Verla",
+        "email":  "26-72633@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommPROL",
+        "committeeKey":  "CommPROL",
+        "committee":  "Committee on Procurement and Logistics",
+        "directoryOrder":  46,
+        "tagColor":  "brandAmber",
+        "icon":  "fa-boxes-packing",
+        "assignments":  [
+                            "CommPROL"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-047",
+        "name":  "Aleah Kyle Gomez Delos Santos",
+        "email":  "24-76154@g.batstate-u.edu.ph",
+        "role":  "Head",
+        "roleKey":  "committee_head",
+        "category":  "CommFIMA",
+        "committeeKey":  "CommFIMA",
+        "committee":  "Committee on Financial Management and Audit",
+        "directoryOrder":  47,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-chart-pie",
+        "assignments":  [
+                            "CommFIMA"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-048",
+        "name":  "Julie Anne Gumela Esteron",
+        "email":  "24-73957@g.batstate-u.edu.ph",
+        "role":  "Co-Head",
+        "roleKey":  "committee_co_head",
+        "category":  "CommFIMA",
+        "committeeKey":  "CommFIMA",
+        "committee":  "Committee on Financial Management and Audit",
+        "directoryOrder":  48,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-chart-pie",
+        "assignments":  [
+                            "CommFIMA"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-049",
+        "name":  "Ann Marielle Cabingan De Roxas",
+        "email":  "23-78402@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommFIMA",
+        "committeeKey":  "CommFIMA",
+        "committee":  "Committee on Financial Management and Audit",
+        "directoryOrder":  49,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-chart-pie",
+        "assignments":  [
+                            "CommFIMA"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-050",
+        "name":  "Dame Andrei Garcia Panoy",
+        "email":  "23-79590@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommFIMA",
+        "committeeKey":  "CommFIMA",
+        "committee":  "Committee on Financial Management and Audit",
+        "directoryOrder":  50,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-chart-pie",
+        "assignments":  [
+                            "CommFIMA"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-051",
+        "name":  "Zeth Ramzy Anchorez Pagcaliwagan",
+        "email":  "23-78913@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommFIMA",
+        "committeeKey":  "CommFIMA",
+        "committee":  "Committee on Financial Management and Audit",
+        "directoryOrder":  51,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-chart-pie",
+        "assignments":  [
+                            "CommFIMA"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-052",
+        "name":  "Roland Flores Rivera",
+        "email":  "23-73217@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommFIMA",
+        "committeeKey":  "CommFIMA",
+        "committee":  "Committee on Financial Management and Audit",
+        "directoryOrder":  52,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-chart-pie",
+        "assignments":  [
+                            "CommFIMA"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-053",
+        "name":  "Matt Jezrel Pabiran Magno",
+        "email":  "25-70745@g.batstate-u.edu.ph",
+        "role":  "Head",
+        "roleKey":  "committee_head",
+        "category":  "CommAIRS",
+        "committeeKey":  "CommAIRS",
+        "committee":  "Committee on Archival Information and Records Security",
+        "directoryOrder":  53,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-folder-tree",
+        "assignments":  [
+                            "CommAIRS"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-054",
+        "name":  "Cyrene Mae Cabasis Salanguit",
+        "email":  "23-77983@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommAIRS",
+        "committeeKey":  "CommAIRS",
+        "committee":  "Committee on Archival Information and Records Security",
+        "directoryOrder":  54,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-folder-tree",
+        "assignments":  [
+                            "CommAIRS"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-055",
+        "name":  "Mira Kristen Mendoza Tams",
+        "email":  "25-76881@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommAIRS",
+        "committeeKey":  "CommAIRS",
+        "committee":  "Committee on Archival Information and Records Security",
+        "directoryOrder":  55,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-folder-tree",
+        "assignments":  [
+                            "CommAIRS"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-056",
+        "name":  "Ara Kyla Masongsong Locion",
+        "email":  "25-79279@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommAIRS",
+        "committeeKey":  "CommAIRS",
+        "committee":  "Committee on Archival Information and Records Security",
+        "directoryOrder":  56,
+        "tagColor":  "brandCyan",
+        "icon":  "fa-folder-tree",
+        "assignments":  [
+                            "CommAIRS"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-057",
+        "name":  "Erich Juvelie Baral Adiz",
+        "email":  "25-79659@g.batstate-u.edu.ph",
+        "role":  "Head",
+        "roleKey":  "committee_head",
+        "category":  "CommSSG",
+        "committeeKey":  "CommSSG",
+        "committee":  "Committee on Student Support and Grievances",
+        "directoryOrder":  57,
+        "tagColor":  "brandAmber",
+        "icon":  "fa-hand-holding-heart",
+        "assignments":  [
+                            "CommSSG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-058",
+        "name":  "Angel Mae Ramirez Cortino",
+        "email":  "23-77063@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommSSG",
+        "committeeKey":  "CommSSG",
+        "committee":  "Committee on Student Support and Grievances",
+        "directoryOrder":  58,
+        "tagColor":  "brandAmber",
+        "icon":  "fa-hand-holding-heart",
+        "assignments":  [
+                            "CommSSG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-059",
+        "name":  "Kim Nazaren Peru Mendoza",
+        "email":  "23-74670@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommSSG",
+        "committeeKey":  "CommSSG",
+        "committee":  "Committee on Student Support and Grievances",
+        "directoryOrder":  59,
+        "tagColor":  "brandAmber",
+        "icon":  "fa-hand-holding-heart",
+        "assignments":  [
+                            "CommSSG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-060",
+        "name":  "Jaydric M. Bituin",
+        "email":  "23-79903@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommSSG",
+        "committeeKey":  "CommSSG",
+        "committee":  "Committee on Student Support and Grievances",
+        "directoryOrder":  60,
+        "tagColor":  "brandAmber",
+        "icon":  "fa-hand-holding-heart",
+        "assignments":  [
+                            "CommSSG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-061",
+        "name":  "Shanaiah Stephanie B. Hernandez",
+        "email":  "26-74396@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommSSG",
+        "committeeKey":  "CommSSG",
+        "committee":  "Committee on Student Support and Grievances",
+        "directoryOrder":  61,
+        "tagColor":  "brandAmber",
+        "icon":  "fa-hand-holding-heart",
+        "assignments":  [
+                            "CommSSG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-062",
+        "name":  "Jan Gabriel Ilao Cargado",
+        "email":  "23-71670@g.batstate-u.edu.ph",
+        "role":  "Head",
+        "roleKey":  "committee_head",
+        "category":  "CommDRRM",
+        "committeeKey":  "CommDRRM",
+        "committee":  "Committee on Disaster Risk Reduction and Management",
+        "directoryOrder":  62,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-shield-halved",
+        "assignments":  [
+                            "CommDRRM"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-063",
+        "name":  "Yam Ysabelle Manuel",
+        "email":  "23-71012@g.batstate-u.edu.ph",
+        "role":  "Co Head",
+        "roleKey":  "committee_co_head",
+        "category":  "CommDRRM",
+        "committeeKey":  "CommDRRM",
+        "committee":  "Committee on Disaster Risk Reduction and Management",
+        "directoryOrder":  63,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-shield-halved",
+        "assignments":  [
+                            "CommDRRM"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-064",
+        "name":  "Niña Patricia Holgado Pareja",
+        "email":  "24-74254@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommDRRM",
+        "committeeKey":  "CommDRRM",
+        "committee":  "Committee on Disaster Risk Reduction and Management",
+        "directoryOrder":  64,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-shield-halved",
+        "assignments":  [
+                            "CommDRRM"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-065",
+        "name":  "Lovely Jewel Periodico Civil",
+        "email":  "24-71480@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommDRRM",
+        "committeeKey":  "CommDRRM",
+        "committee":  "Committee on Disaster Risk Reduction and Management",
+        "directoryOrder":  65,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-shield-halved",
+        "assignments":  [
+                            "CommDRRM"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-066",
+        "name":  "Jonathan Edgar Alvarez Rillo",
+        "email":  "25-77092@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommDRRM",
+        "committeeKey":  "CommDRRM",
+        "committee":  "Committee on Disaster Risk Reduction and Management",
+        "directoryOrder":  66,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-shield-halved",
+        "assignments":  [
+                            "CommDRRM"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-067",
+        "name":  "John Arvin Bayungam Perez",
+        "email":  "24-71161@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommDRRM",
+        "committeeKey":  "CommDRRM",
+        "committee":  "Committee on Disaster Risk Reduction and Management",
+        "directoryOrder":  67,
+        "tagColor":  "brandOrange",
+        "icon":  "fa-shield-halved",
+        "assignments":  [
+                            "CommDRRM"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-068",
+        "name":  "Jozea Joy Angeli Salanatin De Paz",
+        "email":  "25-73335@g.batstate-u.edu.ph",
+        "role":  "Head",
+        "roleKey":  "committee_head",
+        "category":  "CommSDG",
+        "committeeKey":  "CommSDG",
+        "committee":  "Committee on Sustainable Development Goals",
+        "directoryOrder":  68,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-seedling",
+        "assignments":  [
+                            "CommSDG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-069",
+        "name":  "Mycka Julia Bendicio Corpuz",
+        "email":  "myckajulia.corpuz@g.batstate-u.edu.ph",
+        "role":  "Co Head",
+        "roleKey":  "committee_co_head",
+        "category":  "CommSDG",
+        "committeeKey":  "CommSDG",
+        "committee":  "Committee on Sustainable Development Goals",
+        "directoryOrder":  69,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-seedling",
+        "assignments":  [
+                            "CommSDG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-070",
+        "name":  "Kianna Jane Ramos Aquino",
+        "email":  "24-71384@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommSDG",
+        "committeeKey":  "CommSDG",
+        "committee":  "Committee on Sustainable Development Goals",
+        "directoryOrder":  70,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-seedling",
+        "assignments":  [
+                            "CommSDG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-071",
+        "name":  "Borromeo Villanueva Jedrick",
+        "email":  "25-78436@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommSDG",
+        "committeeKey":  "CommSDG",
+        "committee":  "Committee on Sustainable Development Goals",
+        "directoryOrder":  71,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-seedling",
+        "assignments":  [
+                            "CommSDG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-072",
+        "name":  "Danica Serafica Banoy",
+        "email":  "25-70362@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommSDG",
+        "committeeKey":  "CommSDG",
+        "committee":  "Committee on Sustainable Development Goals",
+        "directoryOrder":  72,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-seedling",
+        "assignments":  [
+                            "CommSDG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-073",
+        "name":  "Jhon Ernest Radiosa Bituin",
+        "email":  "23-74553@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommSDG",
+        "committeeKey":  "CommSDG",
+        "committee":  "Committee on Sustainable Development Goals",
+        "directoryOrder":  73,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-seedling",
+        "assignments":  [
+                            "CommSDG"
+                        ]
+    },
+    {
+        "id":  "profile-2026-27-074",
+        "name":  "Tristan Jaicel S. Garcia",
+        "email":  "25-73464@g.batstate-u.edu.ph",
+        "role":  "Member",
+        "roleKey":  "committee_member",
+        "category":  "CommSDG",
+        "committeeKey":  "CommSDG",
+        "committee":  "Committee on Sustainable Development Goals",
+        "directoryOrder":  74,
+        "tagColor":  "brandTeal",
+        "icon":  "fa-seedling",
+        "assignments":  [
+                            "CommSDG"
+                        ]
+    }
 ]

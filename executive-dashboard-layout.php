@@ -12,11 +12,6 @@ if ($executiveDashboardUser === null) {
     header('Location: login.html', true, 302);
     exit;
 }
-if (!in_array($executiveDashboardUser['role'], ['adviser', 'executive'], true)) {
-    header('Location: my-dashboard.php', true, 302);
-    exit;
-}
-
 function executive_dashboard_attendance_pages(): array
 {
     return [
@@ -43,10 +38,15 @@ function executive_dashboard_attendance_tabs(string $activePage): void
 function executive_dashboard_page_start(string $activePage, string $title, string $headerTitle): void
 {
     global $executiveDashboardUser;
+    $hasFullDashboard = in_array($executiveDashboardUser['role'], ['adviser', 'executive'], true);
+    if (!$hasFullDashboard && ($activePage !== 'dtn' || !daluyan_user_can_review_dtn($executiveDashboardUser))) {
+        header('Location: my-dashboard.php', true, 302);
+        exit;
+    }
     $safeTitle = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
     $safeHeaderTitle = htmlspecialchars($headerTitle, ENT_QUOTES, 'UTF-8');
     $safeRole = htmlspecialchars(ucfirst((string) $executiveDashboardUser['role']), ENT_QUOTES, 'UTF-8');
-    $navigation = [
+    $navigation = $hasFullDashboard ? [
         ['overview', 'executive-dashboard.php', 'Dashboard', 'fa-chart-pie', null],
         ['dtn', 'executive-dtn.php', 'DTN requests', 'fa-hashtag', 'sidebar-dtn-count'],
         ['approvals', 'executive-approvals.php', 'Attendance', 'fa-user-clock', 'sidebar-attendance-count'],
@@ -54,7 +54,10 @@ function executive_dashboard_page_start(string $activePage, string $title, strin
         ['leave', 'executive-leave.php', 'Leave of absence', 'fa-file-signature', null],
         ['records', 'executive-records.php', 'Recent records', 'fa-clock-rotate-left', null],
         ['tools', 'executive-tools.php', 'Mechanism tools', 'fa-sitemap', null]
+    ] : [
+        ['dtn', 'executive-dtn.php', 'DTN requests', 'fa-hashtag', 'sidebar-dtn-count']
     ];
+    $brandHref = $hasFullDashboard ? 'executive-dashboard.php' : 'executive-dtn.php';
     ?>
 <!DOCTYPE html>
 <html lang="en" class="dark">
@@ -207,7 +210,7 @@ function executive_dashboard_page_start(string $activePage, string $title, strin
     </div>
     <div class="dashboard-layout">
       <aside id="dashboard-sidebar" class="dashboard-sidebar" aria-label="Executive dashboard navigation">
-        <a href="executive-dashboard.php" class="portal-brand dashboard-sidebar-brand" aria-label="Executive dashboard overview">
+        <a href="<?= htmlspecialchars($brandHref, ENT_QUOTES, 'UTF-8') ?>" class="portal-brand dashboard-sidebar-brand" aria-label="Executive dashboard overview">
           <span class="portal-brand-mark" aria-hidden="true"><span><i class="fa-solid fa-shield-halved"></i></span></span>
           <span><span class="portal-brand-name">DALUYAN</span><span class="portal-brand-sub">SSC-UIM</span></span>
         </a>

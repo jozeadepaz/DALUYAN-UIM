@@ -259,7 +259,7 @@ if (daluyan_current_user() !== null) {
     .exec-card:hover { background: var(--glass-hover); border-color: color-mix(in srgb, var(--accent, var(--brand-cyan)) 55%, transparent); }
     .exec-top { display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; }
     .exec-icon { width: 2.7rem; height: 2.7rem; border-radius: .9rem; display: grid; place-items: center; font-size: 1rem; background: color-mix(in srgb, var(--accent, var(--brand-cyan)) 16%, transparent); color: var(--accent, var(--brand-cyan)); border: 1px solid color-mix(in srgb, var(--accent, var(--brand-cyan)) 38%, transparent); }
-    .role-pill { font-family: var(--sans); font-size: .5rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; padding: .3rem .55rem; border-radius: 999px; color: var(--accent, var(--brand-cyan)); background: color-mix(in srgb, var(--accent, var(--brand-cyan)) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent, var(--brand-cyan)) 34%, transparent); white-space: nowrap; }
+    .role-pill { max-width: 62%; font-family: var(--sans); font-size: .5rem; font-weight: 600; letter-spacing: .12em; text-align: right; text-transform: uppercase; padding: .3rem .55rem; border-radius: 999px; color: var(--accent, var(--brand-cyan)); background: color-mix(in srgb, var(--accent, var(--brand-cyan)) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent, var(--brand-cyan)) 34%, transparent); white-space: normal; line-height: 1.4; }
     .exec-card h4 { margin: 1rem 0 0; font-size: 1rem; font-weight: 700; line-height: 1.3; letter-spacing: -.005em; }
     .exec-note { margin: .3rem 0 0; font-size: .68rem; color: var(--muted); }
     .exec-foot { margin-top: auto; padding-top: .9rem; border-top: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -505,59 +505,11 @@ if (daluyan_current_user() !== null) {
           </div>
         </div>
 
-        <div class="adviser">
-          <span class="adviser-icon" aria-hidden="true"><i class="fa-solid fa-user-tie"></i></span>
-          <div>
-            <p class="adviser-role"><i class="fa-solid fa-award" aria-hidden="true"></i> SSC Faculty Adviser</p>
-            <h3>Dr. Dyemnah Inasiah P. Bentir</h3>
-            <p>Adviser · Supreme Student Council, ARASOF-Nasugbu</p>
-          </div>
-          <div class="adviser-contact">
-            <a class="contact-line portal-email" href="mailto:dyemnahinasiah.bentir@g.batstate-u.edu.ph">dyemnahinasiah.bentir@g.batstate-u.edu.ph</a>
-            <button type="button" class="copy-btn" data-copy="dyemnahinasiah.bentir@g.batstate-u.edu.ph" aria-label="Copy adviser email" title="Copy email"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
-          </div>
+        <div class="adviser" id="adviser-card" aria-live="polite">
+          <div>Loading current adviser information…</div>
         </div>
 
-        <div class="exec-grid">
-          <article class="exec-card exec-cyan">
-            <div class="exec-top">
-              <span class="exec-icon" aria-hidden="true"><i class="fa-solid fa-crown"></i></span>
-              <span class="role-pill">President</span>
-            </div>
-            <h4>JC Zylene Castillo Villacrusis</h4>
-            <p class="exec-note">Council President</p>
-            <div class="exec-foot">
-              <span class="mail" title="24-71097@g.batstate-u.edu.ph">24-71097@g.batstate-u.edu.ph</span>
-              <button type="button" class="copy-btn" data-copy="24-71097@g.batstate-u.edu.ph" aria-label="Copy president email" title="Copy email"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
-            </div>
-          </article>
-
-          <article class="exec-card exec-orange">
-            <div class="exec-top">
-              <span class="exec-icon" aria-hidden="true"><i class="fa-solid fa-building-user"></i></span>
-              <span class="role-pill">VP · Internal</span>
-            </div>
-            <h4>Mark Regan Carandang Derain</h4>
-            <p class="exec-note">Vice President for Internal Affairs</p>
-            <div class="exec-foot">
-              <span class="mail" title="23-70259@g.batstate-u.edu.ph">23-70259@g.batstate-u.edu.ph</span>
-              <button type="button" class="copy-btn" data-copy="23-70259@g.batstate-u.edu.ph" aria-label="Copy VP internal email" title="Copy email"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
-            </div>
-          </article>
-
-          <article class="exec-card exec-amber">
-            <div class="exec-top">
-              <span class="exec-icon" aria-hidden="true"><i class="fa-solid fa-globe"></i></span>
-              <span class="role-pill">VP · External</span>
-            </div>
-            <h4>Saverah Jhoy H. Villafranca</h4>
-            <p class="exec-note">Vice President for External Affairs</p>
-            <div class="exec-foot">
-              <span class="mail" title="23-74736@g.batstate-u.edu.ph">23-74736@g.batstate-u.edu.ph</span>
-              <button type="button" class="copy-btn" data-copy="23-74736@g.batstate-u.edu.ph" aria-label="Copy VP external email" title="Copy email"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
-            </div>
-          </article>
-        </div>
+        <div class="exec-grid" id="executive-list" aria-live="polite">Loading current executive information…</div>
       </div>
     </section>
 
@@ -570,18 +522,13 @@ if (daluyan_current_user() !== null) {
             <h2>Committee register</h2>
             <p>Every officer, committee, and official G-Suite contact in one searchable register.</p>
           </div>
-          <div class="section-meta">Directory total<b id="directory-count">27 officers</b></div>
+          <div class="section-meta">Directory total<b id="directory-count">Loading…</b></div>
         </div>
 
         <div class="dir-shell">
           <div class="dir-toolbar">
             <div class="dir-tabs" role="tablist" aria-label="Filter by committee">
               <button type="button" role="tab" aria-selected="true" data-category="all">All</button>
-              <button type="button" role="tab" aria-selected="false" data-category="Executives">Executives</button>
-              <button type="button" role="tab" aria-selected="false" data-category="CommAIRS">CommAIRS</button>
-              <button type="button" role="tab" aria-selected="false" data-category="CommCREL">CommCREL</button>
-              <button type="button" role="tab" aria-selected="false" data-category="CommFIMA">CommFIMA</button>
-              <button type="button" role="tab" aria-selected="false" data-category="CommPROL">CommPROL</button>
             </div>
             <label class="dir-search" for="directory-search">
               <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
@@ -658,288 +605,7 @@ if (daluyan_current_user() !== null) {
   </div>
 
   <script>
-    /* Council roster — replaced by the secured directory API when it is reachable. */
-    const councilDatabase = [
-      // HIGHER EXECUTIVES
-      {
-        id: 1,
-        name: "JC Zylene Castillo Villacrusis",
-        role: "President",
-        category: "Executives",
-        committee: "Higher Executive",
-        email: "24-71097@g.batstate-u.edu.ph",
-        tagColor: "brandCyan",
-        icon: "fa-crown"
-      },
-      {
-        id: 2,
-        name: "Mark Regan Carandang Derain",
-        role: "Vice President for Internal Affairs",
-        category: "Executives",
-        committee: "Higher Executive",
-        email: "23-70259@g.batstate-u.edu.ph",
-        tagColor: "brandOrange",
-        icon: "fa-building-user"
-      },
-      {
-        id: 3,
-        name: "Saverah Jhoy H. Villafranca",
-        role: "Vice President for External Affairs",
-        category: "Executives",
-        committee: "Higher Executive",
-        email: "23-74736@g.batstate-u.edu.ph",
-        tagColor: "brandAmber",
-        icon: "fa-globe"
-      },
-
-      // CommAIRS
-      {
-        id: 4,
-        name: "Carl Steven Tengco Pepino",
-        role: "Secretary General (Facilitating Officer)",
-        category: "CommAIRS",
-        committee: "Committee on Archival Information and Records Security",
-        email: "24-79599@g.batstate-u.edu.ph",
-        tagColor: "brandCyan",
-        icon: "fa-user-gear"
-      },
-      {
-        id: 5,
-        name: "Lhenjamin Pangindian Binauhan",
-        role: "Deputy Secretary General (Facilitating Officer)",
-        category: "CommAIRS",
-        committee: "Committee on Archival Information and Records Security",
-        email: "25-79132@g.batstate-u.edu.ph",
-        tagColor: "brandCyan",
-        icon: "fa-user-pen"
-      },
-      {
-        id: 6,
-        name: "Matt Jezrel Pabiran Magno",
-        role: "CommAIRS Head",
-        category: "CommAIRS",
-        committee: "Committee on Archival Information and Records Security",
-        email: "25-70745@g.batstate-u.edu.ph",
-        tagColor: "brandCyan",
-        icon: "fa-user-shield"
-      },
-      {
-        id: 7,
-        name: "Cyrene Mae Cabasis Salanguit",
-        role: "CommAIRS Member",
-        category: "CommAIRS",
-        committee: "Committee on Archival Information and Records Security",
-        email: "23-77983@g.batstate-u.edu.ph",
-        tagColor: "brandCyan",
-        icon: "fa-user"
-      },
-      {
-        id: 8,
-        name: "Mira Kristen Mendoza Tams",
-        role: "CommAIRS Member",
-        category: "CommAIRS",
-        committee: "Committee on Archival Information and Records Security",
-        email: "25-76881@g.batstate-u.edu.ph",
-        tagColor: "brandCyan",
-        icon: "fa-user"
-      },
-      {
-        id: 9,
-        name: "Ara Kyla Masongsong Locion",
-        role: "CommAIRS Member",
-        category: "CommAIRS",
-        committee: "Committee on Archival Information and Records Security",
-        email: "25-79279@g.batstate-u.edu.ph",
-        tagColor: "brandCyan",
-        icon: "fa-user"
-      },
-
-      // CommCREL
-      {
-        id: 10,
-        name: "Lance Josef Carumba Balondo",
-        role: "Finance Officer (Facilitating Officer)",
-        category: "CommCREL",
-        committee: "Committee on Community Relations and External Linkages",
-        email: "24-73629@g.batstate-u.edu.ph",
-        tagColor: "brandTeal",
-        icon: "fa-coins"
-      },
-      {
-        id: 11,
-        name: "Juliana Marie Cabasis Salanguit",
-        role: "Deputy Finance Officer (Facilitating Officer)",
-        category: "CommCREL",
-        committee: "Committee on Community Relations and External Linkages",
-        email: "25-70913@g.batstate-u.edu.ph",
-        tagColor: "brandTeal",
-        icon: "fa-wallet"
-      },
-      {
-        id: 12,
-        name: "Carla Jane Ramos Ferrer",
-        role: "Auditor (Facilitating Officer)",
-        category: "CommCREL",
-        committee: "Committee on Community Relations and External Linkages",
-        email: "24-74935@g.batstate-u.edu.ph",
-        tagColor: "brandTeal",
-        icon: "fa-file-invoice-dollar"
-      },
-      {
-        id: 13,
-        name: "Kristine Panaligan De Torres",
-        role: "CommCREL Head",
-        category: "CommCREL",
-        committee: "Committee on Community Relations and External Linkages",
-        email: "23-74163@g.batstate-u.edu.ph",
-        tagColor: "brandTeal",
-        icon: "fa-handshake"
-      },
-      {
-        id: 14,
-        name: "Mica Grace L. Rivera",
-        role: "CommCREL Member",
-        category: "CommCREL",
-        committee: "Committee on Community Relations and External Linkages",
-        email: "24-70272@g.batstate-u.edu.ph",
-        tagColor: "brandTeal",
-        icon: "fa-user"
-      },
-      {
-        id: 15,
-        name: "Alyssa Marie Barrera Collarin",
-        role: "CommCREL Member",
-        category: "CommCREL",
-        committee: "Committee on Community Relations and External Linkages",
-        email: "24-71936@g.batstate-u.edu.ph",
-        tagColor: "brandTeal",
-        icon: "fa-user"
-      },
-      {
-        id: 16,
-        name: "Ma. Katrina Angeline Bautista Arada",
-        role: "CommCREL Member",
-        category: "CommCREL",
-        committee: "Committee on Community Relations and External Linkages",
-        email: "24-77395@g.batstate-u.edu.ph",
-        tagColor: "brandTeal",
-        icon: "fa-user"
-      },
-
-      // CommFIMA
-      {
-        id: 17,
-        name: "Aleah Kyle Gomez Delos Santos",
-        role: "CommFIMA Head",
-        category: "CommFIMA",
-        committee: "Committee on Financial Management and Audit",
-        email: "24-76154@g.batstate-u.edu.ph",
-        tagColor: "brandOrange",
-        icon: "fa-chart-pie"
-      },
-      {
-        id: 18,
-        name: "Julie Anne Gumela Esteron",
-        role: "CommFIMA Co-Head",
-        category: "CommFIMA",
-        committee: "Committee on Financial Management and Audit",
-        email: "24-73957@g.batstate-u.edu.ph",
-        tagColor: "brandOrange",
-        icon: "fa-chart-line"
-      },
-      {
-        id: 19,
-        name: "Ann Marielle Cabingan De Roxas",
-        role: "CommFIMA Member",
-        category: "CommFIMA",
-        committee: "Committee on Financial Management and Audit",
-        email: "23-78402@g.batstate-u.edu.ph",
-        tagColor: "brandOrange",
-        icon: "fa-user"
-      },
-      {
-        id: 20,
-        name: "Dame Andrei Garcia Panoy",
-        role: "CommFIMA Member",
-        category: "CommFIMA",
-        committee: "Committee on Financial Management and Audit",
-        email: "23-79590@g.batstate-u.edu.ph",
-        tagColor: "brandOrange",
-        icon: "fa-user"
-      },
-      {
-        id: 21,
-        name: "Zeth Ramzy Anchorez Pagcaliwagan",
-        role: "CommFIMA Member",
-        category: "CommFIMA",
-        committee: "Committee on Financial Management and Audit",
-        email: "23-78913@g.batstate-u.edu.ph",
-        tagColor: "brandOrange",
-        icon: "fa-user"
-      },
-      {
-        id: 22,
-        name: "Roland Flores Rivera",
-        role: "CommFIMA Member",
-        category: "CommFIMA",
-        committee: "Committee on Financial Management and Audit",
-        email: "23-73217@g.batstate-u.edu.ph",
-        tagColor: "brandOrange",
-        icon: "fa-user"
-      },
-
-      // CommPROL
-      {
-        id: 23,
-        name: "Jescelle Mae Sanchez Soriano",
-        role: "Business Manager (Facilitating Officer)",
-        category: "CommPROL",
-        committee: "Committee on Procurement and Logistics",
-        email: "23-79698@g.batstate-u.edu.ph",
-        tagColor: "brandAmber",
-        icon: "fa-boxes-packing"
-      },
-      {
-        id: 24,
-        name: "Jean Clouie Mendoza Tabiolo",
-        role: "CommPROL Head",
-        category: "CommPROL",
-        committee: "Committee on Procurement and Logistics",
-        email: "24-76491@g.batstate-u.edu.ph",
-        tagColor: "brandAmber",
-        icon: "fa-truck-ramp-box"
-      },
-      {
-        id: 25,
-        name: "Jilleana Gonzaga Cabadin",
-        role: "CommPROL Member",
-        category: "CommPROL",
-        committee: "Committee on Procurement and Logistics",
-        email: "25-76248@g.batstate-u.edu.ph",
-        tagColor: "brandAmber",
-        icon: "fa-user"
-      },
-      {
-        id: 26,
-        name: "Dorina Reyes Cables",
-        role: "CommPROL Member",
-        category: "CommPROL",
-        committee: "Committee on Procurement and Logistics",
-        email: "23-73079@g.batstate-u.edu.ph",
-        tagColor: "brandAmber",
-        icon: "fa-user"
-      },
-      {
-        id: 27,
-        name: "Aldrin Tabuena De Verla",
-        role: "CommPROL Member",
-        category: "CommPROL",
-        committee: "Committee on Procurement and Logistics",
-        email: "26-72633@g.batstate-u.edu.ph",
-        tagColor: "brandAmber",
-        icon: "fa-user"
-      }
-    ];;
+    let councilDatabase = [];
 
     const COLORS = {
       brandCyan: 'var(--brand-cyan)',
@@ -956,6 +622,9 @@ if (daluyan_current_user() !== null) {
     const countEl = document.getElementById('directory-count');
     const searchEl = document.getElementById('directory-search');
     const clearEl = document.getElementById('clear-search');
+    const tabsEl = document.querySelector('.dir-tabs');
+    const adviserEl = document.getElementById('adviser-card');
+    const executivesEl = document.getElementById('executive-list');
 
     function escapeHtml(value) {
       return String(value).replace(/[&<>"']/g, (character) => ({
@@ -967,16 +636,71 @@ if (daluyan_current_user() !== null) {
       return String(name).trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
     }
 
+    function categoriesOf(person) {
+      return Array.isArray(person.categories) && person.categories.length
+        ? person.categories
+        : [person.category].filter(Boolean);
+    }
+
+    function renderLeadership() {
+      const adviser = councilDatabase.find((person) => categoriesOf(person).includes('Adviser'));
+      const executives = councilDatabase.filter((person) => categoriesOf(person).includes('Executives'));
+
+      adviserEl.innerHTML = adviser
+        ? `<span class="adviser-icon" aria-hidden="true"><i class="fa-solid ${escapeHtml(adviser.icon || 'fa-user-tie')}"></i></span>
+          <div>
+            <p class="adviser-role"><i class="fa-solid fa-award" aria-hidden="true"></i> ${escapeHtml(adviser.role)}</p>
+            <h3>${escapeHtml(adviser.name)}</h3>
+            <p>Adviser · Supreme Student Council, ARASOF-Nasugbu</p>
+          </div>
+          <div class="adviser-contact">
+            <a class="contact-line portal-email" href="mailto:${escapeHtml(adviser.email)}">${escapeHtml(adviser.email)}</a>
+            <button type="button" class="copy-btn" data-copy="${escapeHtml(adviser.email)}" aria-label="Copy adviser email" title="Copy email"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
+          </div>`
+        : '<div>Adviser information is not listed in the current directory.</div>';
+
+      const cardColors = ['exec-cyan', 'exec-orange', 'exec-amber'];
+      executivesEl.innerHTML = executives.map((person, index) => {
+        const email = escapeHtml(person.email);
+        const role = escapeHtml(person.role);
+        return `<article class="exec-card ${cardColors[index % cardColors.length]}">
+          <div class="exec-top">
+            <span class="exec-icon" aria-hidden="true"><i class="fa-solid ${escapeHtml(person.icon || 'fa-user')}"></i></span>
+            <span class="role-pill">${role}</span>
+          </div>
+          <h4>${escapeHtml(person.name)}</h4>
+          <p class="exec-note">${escapeHtml(person.committee)}</p>
+          <div class="exec-foot">
+            <span class="mail" title="${email}">${email}</span>
+            <button type="button" class="copy-btn" data-copy="${email}" aria-label="Copy ${escapeHtml(person.name)} email" title="Copy email"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
+          </div>
+        </article>`;
+      }).join('') || '<p>No executives are listed in the current directory.</p>';
+    }
+
+    function renderDirectoryTabs() {
+      const categories = [...new Set(councilDatabase.flatMap(categoriesOf))]
+        .sort((left, right) => left.localeCompare(right));
+      const tabCategories = ['all', ...categories];
+      if (!tabCategories.includes(activeCategory)) activeCategory = 'all';
+      tabsEl.innerHTML = tabCategories.map((category) => {
+        const label = category === 'all' ? 'All' : category;
+        return `<button type="button" role="tab" aria-selected="${String(category === activeCategory)}" data-category="${escapeHtml(category)}">${escapeHtml(label)}</button>`;
+      }).join('');
+    }
+
     function renderDirectory() {
       const term = searchTerm.toLowerCase();
       const filtered = councilDatabase.filter((person) => {
-        const inCategory = activeCategory === 'all' || person.category === activeCategory;
-        const matches = [person.name, person.role, person.email, person.committee]
+        const categories = categoriesOf(person);
+        const inCategory = activeCategory === 'all' || categories.includes(activeCategory);
+        const committees = Array.isArray(person.committees) ? person.committees : [person.committee].filter(Boolean);
+        const matches = [person.name, person.role, person.email, person.committee, ...categories, ...committees]
           .some((field) => String(field || '').toLowerCase().includes(term));
         return inCategory && matches;
       });
 
-      countEl.textContent = filtered.length + (filtered.length === 1 ? ' officer' : ' officers');
+      countEl.textContent = filtered.length + (filtered.length === 1 ? ' person' : ' people');
 
       if (!filtered.length) {
         listEl.innerHTML = '';
@@ -988,6 +712,9 @@ if (daluyan_current_user() !== null) {
       listEl.innerHTML = filtered.map((person, index) => {
         const color = COLORS[person.tagColor] || 'var(--brand-cyan)';
         const email = escapeHtml(person.email);
+        const categories = categoriesOf(person);
+        const committees = Array.isArray(person.committees) ? person.committees : [person.committee].filter(Boolean);
+        const categoryLabel = categories.join(', ');
         return `
           <li class="register-row">
             <span class="reg-id">${String(index + 1).padStart(2, '0')}</span>
@@ -998,22 +725,21 @@ if (daluyan_current_user() !== null) {
                 <span class="reg-role">${escapeHtml(person.role)}</span>
               </span>
             </span>
-            <span class="reg-committee" style="color:${color}"><span title="${escapeHtml(person.committee)}">${escapeHtml(person.category)}</span></span>
+            <span class="reg-committee" style="color:${color}"><span title="${escapeHtml(committees.join(' · '))}">${escapeHtml(categoryLabel)}</span></span>
             <a class="reg-email" href="mailto:${email}" title="${email}">${email}</a>
             <button type="button" class="copy-btn reg-copy" data-copy="${email}" aria-label="Copy ${escapeHtml(person.name)} email" title="Copy email"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
           </li>`;
       }).join('');
     }
 
-    /* Committee filter tabs */
-    document.querySelectorAll('.dir-tabs [data-category]').forEach((tab) => {
-      tab.addEventListener('click', () => {
-        activeCategory = tab.dataset.category;
-        document.querySelectorAll('.dir-tabs [data-category]').forEach((other) => {
-          other.setAttribute('aria-selected', String(other === tab));
-        });
-        renderDirectory();
+    tabsEl.addEventListener('click', (event) => {
+      const tab = event.target.closest('[data-category]');
+      if (!tab) return;
+      activeCategory = tab.dataset.category;
+      tabsEl.querySelectorAll('[data-category]').forEach((other) => {
+        other.setAttribute('aria-selected', String(other === tab));
       });
+      renderDirectory();
     });
 
     /* Live search */
@@ -1036,7 +762,7 @@ if (daluyan_current_user() !== null) {
       searchTerm = '';
       clearEl.hidden = true;
       activeCategory = 'all';
-      document.querySelectorAll('.dir-tabs [data-category]').forEach((tab) => {
+      tabsEl.querySelectorAll('[data-category]').forEach((tab) => {
         tab.setAttribute('aria-selected', String(tab.dataset.category === 'all'));
       });
       renderDirectory();
@@ -1098,19 +824,25 @@ if (daluyan_current_user() !== null) {
       }
     });
 
-    /* Load the live directory, then fall back to the embedded roster */
     async function loadDirectory() {
-      renderDirectory();
       try {
         const response = await fetch('api.php?action=directory', { credentials: 'same-origin' });
-        if (!response.ok) return;
+        if (!response.ok) throw new Error('The current officer directory could not be loaded.');
         const data = await response.json();
-        if (Array.isArray(data.officers) && data.officers.length) {
-          councilDatabase.splice(0, councilDatabase.length, ...data.officers);
-          renderDirectory();
-        }
+        if (!Array.isArray(data.officers)) throw new Error('The officer directory returned an invalid response.');
+        councilDatabase = data.officers;
+        renderDirectoryTabs();
+        renderLeadership();
+        renderDirectory();
       } catch (error) {
-        /* Static preview: the embedded roster stays in place. */
+        countEl.textContent = 'Unavailable';
+        listEl.innerHTML = '';
+        emptyEl.querySelector('h3').textContent = 'Directory unavailable';
+        emptyEl.querySelector('p').textContent = 'The current officer roster could not be loaded. Please try again later.';
+        emptyEl.querySelector('button').hidden = true;
+        emptyEl.classList.add('is-visible');
+        adviserEl.textContent = 'Leadership information could not be loaded.';
+        executivesEl.textContent = 'Leadership information could not be loaded.';
       }
     }
 
