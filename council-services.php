@@ -7,11 +7,6 @@ daluyan_session_start();
 header('Cache-Control: no-store, private');
 header('X-Content-Type-Options: nosniff');
 
-if (daluyan_current_user() === null) {
-    header('Location: login.html?next=council-services.php', true, 302);
-    exit;
-}
-
 $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
@@ -25,7 +20,7 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="assets/css/brand.css">
   <style>
     :root {
       color-scheme: dark;
@@ -133,7 +128,7 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
       signoutButton.disabled = true;
       status.hidden = true;
       try {
-        const response = await fetch('api.php?action=logout', {
+        const response = await fetch('/api/logout', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },

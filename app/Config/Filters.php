@@ -7,6 +7,7 @@ namespace Config;
 use CodeIgniter\Config\Filters as BaseFilters;
 use App\Filters\AuthFilter;
 use App\Filters\ExecutiveFilter;
+use App\Filters\GuestFilter;
 
 class Filters extends BaseFilters
 {
@@ -23,6 +24,7 @@ class Filters extends BaseFilters
         'secureheaders' => \CodeIgniter\Filters\SecureHeaders::class,
         'auth'          => AuthFilter::class,
         'executive'     => ExecutiveFilter::class,
+        'guest'         => GuestFilter::class,
     ];
 
     /**
@@ -32,8 +34,8 @@ class Filters extends BaseFilters
      */
     public array $globals = [
         'before' => [
-            // Apply CSRF to all routes except the legacy api.php login endpoint
-            'csrf' => ['except' => ['api/login']],
+            // API writes validate the session token in Api; browser forms use CI4 CSRF.
+            'csrf' => ['except' => ['api/*']],
         ],
         'after' => [],
     ];

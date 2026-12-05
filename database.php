@@ -1395,6 +1395,21 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
             ];
         }
     }
+    $canReviewFunds = in_array($user['role'] ?? '', ['adviser', 'executive'], true)
+        || in_array('CommFIMA', $user['assignments'] ?? [], true);
+    $pendingFundRequests = 0;
+    if ($canReviewFunds) {
+        $fundQuery = $connection->query("SELECT 'Fund request' AS type, request_code AS subject, CONCAT(event_name, ' · PHP ', FORMAT(total_amount, 2)) AS detail, 'CommFIMA' AS committee, status, created_at FROM fund_requests ORDER BY created_at DESC LIMIT 100");
+        foreach ($fundQuery->fetchAll() as $row) {
+            $activity[] = [
+                'type' => (string) $row['type'], 'subject' => (string) $row['subject'],
+                'detail' => (string) $row['detail'], 'committee' => (string) $row['committee'],
+                'status' => (string) $row['status'],
+                'createdAt' => (new DateTimeImmutable((string) $row['created_at'], new DateTimeZone('UTC')))->format(DATE_ATOM)
+            ];
+        }
+        $pendingFundRequests = (int) $connection->query("SELECT COUNT(*) FROM fund_requests WHERE status = 'pending'")->fetchColumn();
+    }
     usort($activity, static fn(array $first, array $second): int => strcmp($second['createdAt'], $first['createdAt']));
 
     $statement = $connection->prepare('SELECT COUNT(*) FROM dtn_requests d WHERE ' . $dtnScope['sql']);
@@ -1403,6 +1418,7 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
         'period' => ['from' => (new DateTimeImmutable($since, new DateTimeZone('UTC')))->format(DATE_ATOM), 'to' => gmdate(DATE_ATOM)],
         'attendanceEntries' => (int) $summary['entries'], 'activeOfficers' => (int) $summary['officers'],
         'dutyHours' => round((float) $summary['hours'], 2), 'pendingLeaves' => $pending,
+        'pendingFundRequests' => $pendingFundRequests,
         'dtnRequests' => (int) $statement->fetchColumn(),
         'dtnRequestList' => $dtnRequests, 'attendanceApprovals' => $attendanceApprovals,
         'committeeOptions' => daluyan_committee_options(),

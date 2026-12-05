@@ -12,7 +12,9 @@ class AuthFilter implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null)
     {
-        if (!session()->has('user')) {
+        require_once ROOTPATH . 'database.php';
+        daluyan_session_start();
+        if (daluyan_current_user() === null) {
             return redirect()->to('/login');
         }
     }

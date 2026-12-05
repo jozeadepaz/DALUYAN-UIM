@@ -1,3 +1,13 @@
 .env
 .env.*
 !.env.example
+/vendor/
+/*.phar
+/php.exe
+/composer_*out*.txt
+/composer_err*.txt
+/writable/cache/*
+/writable/logs/*
+/writable/session/*
+/writable/uploads/*
+!/writable/.gitkeep

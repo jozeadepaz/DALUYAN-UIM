@@ -3,11 +3,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'database.php';
 daluyan_session_start();
-
-if (daluyan_current_user() !== null) {
-    header('Location: my-dashboard.php', true, 302);
-    exit;
-}
 ?>
 <!DOCTYPE html>
 <html lang="en" class="dark scroll-smooth">
@@ -22,7 +17,7 @@ if (daluyan_current_user() !== null) {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="assets/css/brand.css">
 
   <style>
     :root {
@@ -847,7 +842,7 @@ if (daluyan_current_user() !== null) {
 
     async function loadDirectory() {
       try {
-        const response = await fetch('api.php?action=directory', { credentials: 'same-origin' });
+        const response = await fetch('/api/directory', { credentials: 'same-origin' });
         if (!response.ok) throw new Error('The current officer directory could not be loaded.');
         const data = await response.json();
         if (!Array.isArray(data.officers)) throw new Error('The officer directory returned an invalid response.');

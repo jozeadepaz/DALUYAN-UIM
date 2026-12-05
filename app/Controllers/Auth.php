@@ -8,17 +8,10 @@ class Auth extends BaseController
 {
     /**
      * Render the login page.
-     * Redirect to dashboard if already authenticated.
+     * GuestFilter redirects signed-in users before this page is rendered.
      */
-    public function loginPage(): string|\CodeIgniter\HTTP\RedirectResponse
+    public function loginPage(): string
     {
-        $this->loadDaluyanDb();
-        daluyan_session_start();
-
-        if (daluyan_current_user() !== null) {
-            return redirect()->to('/my-dashboard');
-        }
-
         return view('pages/login');
     }
 

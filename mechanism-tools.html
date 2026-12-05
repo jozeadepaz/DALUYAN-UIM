@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="assets/css/brand.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -155,7 +155,7 @@
         options.headers['X-CSRF-Token'] = csrfToken;
         options.body = JSON.stringify(payload);
       }
-      const response = await fetch(`api.php?action=${encodeURIComponent(action)}`, options);
+      const response = await fetch(`/api/${encodeURIComponent(action)}`, options);
       const data = await response.json();
       if (response.status === 401) {
         window.location.replace('login.html');
@@ -167,7 +167,7 @@
 
     async function initializeTools() {
       try {
-        const response = await fetch('api.php?action=session', { credentials: 'same-origin' });
+        const response = await fetch('/api/session', { credentials: 'same-origin' });
         if (!response.ok) throw new Error('Sign-in service unavailable.');
         const session = await response.json();
         if (!session.user) {

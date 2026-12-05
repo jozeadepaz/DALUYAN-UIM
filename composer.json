@@ -3,7 +3,10 @@
     "description": "DALUYAN SSC-UIM - Supreme Student Council Unified Internal Mechanism",
     "type": "project",
     "require": {
-        "php": ">=8.1",
+        "php": ">=8.2",
+        "ext-fileinfo": "*",
+        "ext-mysqli": "*",
+        "ext-pdo_mysql": "*",
         "codeigniter4/framework": "^4.6"
     },
     "autoload": {

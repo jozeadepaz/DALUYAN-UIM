@@ -3,12 +3,12 @@
  * Executive dashboard layout shell.
  *
  * Variables expected from Executive controller:
- *   $user        — current user array
- *   $csrfToken   — escaped CSRF token string
- *   $activePage  — current page key (string)
- *   $title       — page <title> suffix
- *   $headerTitle — breadcrumb text in header
- *   $safeRole    — ucfirst role, already escaped
+ *   $user        â€” current user array
+ *   $csrfToken   â€” escaped CSRF token string
+ *   $activePage  â€” current page key (string)
+ *   $title       â€” page <title> suffix
+ *   $headerTitle â€” breadcrumb text in header
+ *   $safeRole    â€” ucfirst role, already escaped
  *
  * Page content is injected via renderSection('content').
  */
@@ -35,11 +35,13 @@ $navigation = $hasFullDashboard ? [
     ['leave',       'executive/leave',      'Leave of absence',  'fa-file-signature', null],
     ['records',     'executive/records',    'Recent records',    'fa-clock-rotate-left', null],
     ['tools',       'executive/tools',      'Mechanism tools',   'fa-sitemap',        null],
-] : [
-    ['dtn', 'executive/dtn', 'DTN requests', 'fa-hashtag', 'sidebar-dtn-count'],
-];
+    ['fund-requests', 'executive/fund-requests', 'Fund requests', 'fa-file-invoice-dollar', 'sidebar-fund-request-count'],
+] : [];
+if (!$hasFullDashboard && in_array('CommFIMA', $user['assignments'] ?? [], true)) {
+    $navigation[] = ['fund-requests', 'executive/fund-requests', 'Fund requests', 'fa-file-invoice-dollar', 'sidebar-fund-request-count'];
+}
 
-$brandHref = $hasFullDashboard ? base_url('executive/dashboard') : base_url('executive/dtn');
+$brandHref = $hasFullDashboard ? base_url('executive/dashboard') : base_url('executive/fund-requests');
 
 $attendancePageKeys = array_column($attendancePages, 0);
 $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
@@ -76,32 +78,11 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
       }
     };
   </script>
-  <style>
-    * { box-sizing: border-box; }
-    html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
-    body { min-height: 100vh; margin: 0; overflow-x: hidden; font-family: Poppins, sans-serif; background: #060a12; color: #f3f4f6; line-height: 1.6; }
-    a { color: inherit; text-decoration: none; }
-    button, select, input { font: inherit; color: inherit; }
-    button { cursor: pointer; }
-    .dashboard-surface { background: radial-gradient(ellipse at 10% 8%, rgba(85,207,245,.14), transparent 34rem), radial-gradient(ellipse at 92% 38%, rgba(0,136,179,.14), transparent 38rem), #060a12; }
-    .executive-attendance-report { display: grid; gap: 1rem; padding: 1rem; }
-    .executive-attendance-chart { display: flex; min-height: 190px; align-items: stretch; gap: .45rem; overflow-x: auto; padding: .8rem 1rem 1rem; }
-    .executive-attendance-chart-item { display: grid; min-width: 2.8rem; flex: 1 0 2.8rem; grid-template-rows: auto 1fr auto; gap: .45rem; text-align: center; }
-    .executive-attendance-chart-value { color: #cbd5e1; font-size: .58rem; font-variant-numeric: tabular-nums; }
-    .executive-attendance-chart-track { display: flex; min-height: 125px; align-items: end; justify-content: center; border-bottom: 1px solid rgba(255,255,255,.08); background: linear-gradient(180deg,transparent 32%,rgba(255,255,255,.025) 32%,rgba(255,255,255,.025) 33%,transparent 33%,transparent 65%,rgba(255,255,255,.025) 65%,rgba(255,255,255,.025) 66%,transparent 66%); }
-    .executive-attendance-chart-track span { display: block; width: min(100%,1.7rem); min-height: 3px; border-radius: .35rem .35rem 0 0; background: linear-gradient(180deg,#55CFF5,#0088B3); box-shadow: 0 0 14px rgba(85,207,245,.18); }
-    .executive-attendance-chart-label { color: #64748b; font-size: .55rem; white-space: nowrap; }
-    @media (max-width: 620px) {
-      .hero { align-items: stretch; }
-      .period-control { width: 100%; }
-    }
-    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
-  </style>
   <script>
     window.execDashboardCsrf = <?= $csrfJson ?>;
     window.execDashboardRequest = async (action, options = {}, query = '') => {
       if (window.location.protocol === 'file:') throw new Error('Open DALUYAN through its PHP server to load dashboard data.');
-      const response = await fetch(`<?= base_url('api/') ?>${encodeURIComponent(action)}${query}`, {
+      const response = await fetch(`<?= base_url('api/') ?>${encodeURIComponent(action)}${query.replace(/^&/, '?')}`, {
         credentials: 'same-origin',
         ...options,
         headers: {
@@ -120,7 +101,7 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
     };
     window.execDashboardEscape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
     window.execDashboardDate = value => {
-      if (!value) return '—';
+      if (!value) return 'â€”';
       const ts = String(value).replace(' ', 'T');
       const nts = /(?:Z|[+-]\d{2}:\d{2})$/i.test(ts) ? ts : `${ts}Z`;
       const d = new Date(nts);
@@ -137,7 +118,7 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
 <body class="min-h-screen antialiased">
   <div class="dashboard-app dashboard-surface min-h-screen">
     <div class="dashboard-topline">
-      <span><i class="fa-solid fa-graduation-cap mr-2"></i><strong class="text-white">Batangas State University</strong> · ARASOF-Nasugbu Campus</span>
+      <span><i class="fa-solid fa-graduation-cap mr-2"></i><strong class="text-white">Batangas State University</strong> Â· ARASOF-Nasugbu Campus</span>
       <span><i class="fa-solid fa-shield-halved mr-2"></i><?= $safeRole ?> workspace</span>
     </div>
     <div class="dashboard-layout">
@@ -176,7 +157,7 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
           <strong><i class="fa-solid fa-circle-info mr-2" aria-hidden="true"></i>Quick guide</strong>
           <p>Expand Attendance to view records, events, reports, and pending approvals.</p>
         </div>
-        <p class="dashboard-sidebar-foot">Council operations · <?= $safeRole ?> view</p>
+        <p class="dashboard-sidebar-foot">Council operations Â· <?= $safeRole ?> view</p>
       </aside>
       <button id="dashboard-overlay" class="dashboard-overlay" type="button" aria-label="Close navigation" hidden></button>
       <div class="dashboard-workspace">
@@ -205,7 +186,7 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
           <?= $this->renderSection('content') ?>
 
         </main>
-        <footer class="dashboard-content">Supreme Student Council · ARASOF-Nasugbu · Unified Internal Mechanism</footer>
+        <footer class="dashboard-content">Supreme Student Council Â· ARASOF-Nasugbu Â· Unified Internal Mechanism</footer>
       </div>
     </div>
   </div>
@@ -233,6 +214,13 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
         window.execDashboardShowStatus(error.message || 'Unable to log out.');
       }
     });
+    window.execDashboardRequest('fund-requests-pending')
+      .then(({ count }) => {
+        const badge = document.getElementById('sidebar-fund-request-count');
+        if (badge) badge.textContent = String(count ?? 0);
+      })
+      .catch(() => {});
   </script>
 </body>
 </html>
+

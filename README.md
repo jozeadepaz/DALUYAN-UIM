@@ -2,7 +2,8 @@
 
 ## Requirements
 
-- PHP 8.1+ with PDO, `pdo_mysql`, JSON, and sessions.
+- PHP 8.2+ with `pdo_mysql`, `mysqli`, `intl`, `mbstring`, `fileinfo`, JSON, and sessions.
+- Composer 2, an HTTPS-enabled Apache deployment with `mod_rewrite` and `mod_headers`, and writable `writable/` storage.
 - MySQL 8+ or compatible MariaDB.
 - Serve through PHP; database-backed features do not work when opening HTML files with `file://`.
 
@@ -17,18 +18,20 @@ CREATE USER 'daluyan_app'@'localhost' IDENTIFIED BY '<set-a-unique-strong-passwo
 GRANT SELECT, INSERT, UPDATE, DELETE ON daluyan_uim.* TO 'daluyan_app'@'localhost';
 ```
 
-Set the connection values in the server environment, not in source files:
+Copy `.env.example` to `.env` for local use and replace the credentials. Production should supply these values through its process environment or a protected environment file:
 
 ```powershell
+$env:CI_ENVIRONMENT = 'development'
+$env:CI_BASE_URL = 'http://localhost:8080/'
 $env:DALUYAN_DSN = 'mysql:host=127.0.0.1;dbname=daluyan_uim;charset=utf8mb4'
 $env:DALUYAN_DB_USER = 'daluyan_app'
-$env:DALUYAN_DB_PASSWORD = 'DALUYANPass2026'
+$env:DALUYAN_DB_PASSWORD = 'Daluyan'
 $env:DALUYAN_MAIL_FROM = 'no-reply@example.edu.ph'
 php seed-database.php
-php -S 127.0.0.1:8000 router.php
+php spark serve
 ```
 
-Visit `http://127.0.0.1:8000/`. The built-in PHP server is for local testing only; use an HTTPS-enabled web server for deployment.
+Visit the URL printed by `spark serve`. The built-in PHP server is for local development only; deploy behind an HTTPS-enabled web server.
 DTN confirmation, release, and rejection messages use PHP's `mail()` and require a working server mail transport plus a valid `DALUYAN_MAIL_FROM`. If email sending is not configured or fails, the request/review decision remains saved and the DTN review page exposes a retry action. The existing sign-in flow validates active, pre-provisioned university-domain accounts; Google Workspace OAuth is not currently integrated.
 
 The seed command creates or updates the public roster fields and committee assignments from `data/seed.json` and can be safely rerun. Existing authorization roles, password hashes, and account-active states are preserved; newly created accounts are inactive and have no password. Only position, name, committee, and university email from the profile are included. Attendance, DTN, and leave records start empty.
@@ -61,10 +64,10 @@ The DTN request form requires privacy consent and validates the requestor classi
 
 The included `.htaccess` is an Apache 2.4 baseline: it disables directory listings, blocks sensitive files and paths, rejects `TRACE`, and adds security headers. Apache deployments need `mod_rewrite`, `mod_headers`, and suitable `AllowOverride` settings. Nginx and managed PHP hosts ignore `.htaccess`; configure and verify equivalent restrictions and headers there.
 
-1. Deploy without `.git`. Set the document root and deny rules so repository metadata, seed data, schema, documentation, and CLI scripts cannot be downloaded.
-2. Import the schema, create the restricted database user, and configure `DALUYAN_DSN`, `DALUYAN_DB_USER`, `DALUYAN_DB_PASSWORD`, and `DALUYAN_MAIL_FROM` as server environment variables.
-3. Run `php seed-database.php` and provision accounts with `manage-user.php` on the server.
-4. Require HTTPS, disable PHP error display, and enable server-side error logging. Configure PHP to recognize HTTPS so secure session cookies work. Enable HSTS only after HTTPS is fully working for the domain and included subdomains.
+1. Run `composer install --no-dev --classmap-authoritative` during deployment. Set the web document root to `public/`; keep the project root, `app/`, `vendor/`, and `writable/` outside the web root. If the host requires a root document, the root `.htaccess` forwards requests into `public/` and denies sensitive directories.
+2. Import the base schema, create the restricted database user, and configure `CI_ENVIRONMENT=production`, `CI_BASE_URL`, `DALUYAN_DSN`, `DALUYAN_DB_USER`, `DALUYAN_DB_PASSWORD`, and `DALUYAN_MAIL_FROM` as protected server environment values.
+3. Run `php spark migrate` to create the fund request table and apply future CI4 migrations. Run `php seed-database.php` and provision accounts with `manage-user.php` from the project root on the server.
+4. Ensure `writable/` is writable by the PHP worker. Fund request PDFs and signatures are stored there, outside the document root; retrieve them through the authenticated review route. Configure PHP `upload_max_filesize` to at least 100 MB and `post_max_size` above 110 MB. Require HTTPS, disable PHP error display, and enable server-side error logging. Configure PHP to recognize HTTPS so secure session cookies work.
 5. On staging, verify protected-page redirects, role-specific record visibility, CommAIRS submission scopes and duty confirmation, CSRF rejection, and database backup/restore before accepting real records.
 
 ## Notes and validation

@@ -13,13 +13,9 @@ class Executive extends BaseController
         return daluyan_current_user();
     }
 
-    private function dashboardView(string $activePage, string $title, string $headerTitle, string $viewName): string|\CodeIgniter\HTTP\RedirectResponse
+    private function dashboardView(string $activePage, string $title, string $headerTitle, string $viewName): string
     {
         $user = $this->boot();
-        if ($user === null) {
-            return redirect()->to('/login');
-        }
-
         $csrfToken  = htmlspecialchars((string) ($_SESSION['csrf'] ?? ''), ENT_QUOTES, 'UTF-8');
         $safeRole   = htmlspecialchars(ucfirst((string) $user['role']), ENT_QUOTES, 'UTF-8');
 

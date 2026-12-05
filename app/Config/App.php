@@ -30,7 +30,10 @@ class App extends BaseApp
 
         $envBase = getenv('CI_BASE_URL');
         if (is_string($envBase) && $envBase !== '') {
-            $this->baseURL = $envBase;
+            $this->baseURL = rtrim($envBase, '/') . '/';
         }
+
+        $environment = getenv('CI_ENVIRONMENT');
+        $this->forceGlobalSecureRequests = $environment === 'production';
     }
 }

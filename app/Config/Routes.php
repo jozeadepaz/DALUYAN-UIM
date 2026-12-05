@@ -9,14 +9,16 @@ use CodeIgniter\Router\RouteCollection;
  */
 
 // Public pages
-$routes->get('/', 'Home::index');
-$routes->get('login', 'Auth::loginPage');
+$routes->get('/', 'Home::index', ['filter' => 'guest']);
+$routes->get('login', 'Auth::loginPage', ['filter' => 'guest']);
 $routes->post('login', 'Auth::login');
 $routes->post('logout', 'Auth::logout');
-$routes->get('council-services', 'Home::councilServices');
-$routes->get('mechanism-tools', 'Home::mechanismTools');
+$routes->get('council-services', 'Home::councilServices', ['filter' => 'auth']);
+$routes->get('mechanism-tools', 'Home::mechanismTools', ['filter' => 'auth']);
+$routes->post('fund-requests', 'FundRequests::submit', ['filter' => 'auth']);
+$routes->get('fund-requests/confirmation/(:segment)', 'FundRequests::confirmation/$1', ['filter' => 'auth']);
 
-// API routes — these mirror the original api.php actions
+// Existing API actions mapped to explicit CI4 controller routes.
 $routes->group('api', function ($routes) {
     $routes->get('session',    'Api::session');
     $routes->get('workspace',  'Api::workspace');
@@ -24,6 +26,7 @@ $routes->group('api', function ($routes) {
     $routes->get('dashboard',  'Api::dashboard');
     $routes->get('dtn-requests', 'Api::dtnRequests');
     $routes->get('committees', 'Api::committees');
+    $routes->get('fund-requests-pending', 'Api::fundRequestsPending');
     $routes->post('login',     'Api::login');
     $routes->post('logout',    'Api::logout');
     $routes->post('attendance-review', 'Api::attendanceReview');
@@ -53,4 +56,26 @@ $routes->group('executive', ['filter' => 'executive'], function ($routes) {
     $routes->get('leave',      'Executive::leave');
     $routes->get('records',    'Executive::records');
     $routes->get('tools',      'Executive::tools');
+    $routes->get('fund-requests', 'FundRequests::index');
+    $routes->get('fund-requests/(:num)/summary', 'FundRequests::summary/$1');
+    $routes->get('fund-requests/(:num)/file/(:segment)', 'FundRequests::file/$1/$2');
+    $routes->post('fund-requests/(:num)/review', 'FundRequests::review/$1');
+    $routes->post('fund-requests/(:num)/retry-email', 'FundRequests::retryEmail/$1');
+    $routes->post('fund-requests/(:num)/retry-confirmation', 'FundRequests::retryConfirmation/$1');
 });
+
+// Compatibility URLs redirect old bookmarks through the CI4 controllers and filters.
+$routes->get('login.html', 'Auth::loginPage', ['filter' => 'guest']);
+$routes->get('council-services.php', 'Home::councilServices', ['filter' => 'auth']);
+$routes->get('mechanism-tools.html', 'Home::mechanismTools', ['filter' => 'auth']);
+$routes->get('my-dashboard.php', 'Dashboard::index', ['filter' => 'auth']);
+$routes->get('executive-dashboard.php', 'Executive::dashboard', ['filter' => 'executive']);
+$routes->get('executive-dtn.php', 'Executive::dtn', ['filter' => 'executive']);
+$routes->get('executive-approvals.php', 'Executive::approvals', ['filter' => 'executive']);
+$routes->get('executive-attendance.php', 'Executive::attendance', ['filter' => 'executive']);
+$routes->get('executive-events.php', 'Executive::events', ['filter' => 'executive']);
+$routes->get('executive-attendance-reports.php', 'Executive::reports', ['filter' => 'executive']);
+$routes->get('executive-committees.php', 'Executive::committees', ['filter' => 'executive']);
+$routes->get('executive-leave.php', 'Executive::leave', ['filter' => 'executive']);
+$routes->get('executive-records.php', 'Executive::records', ['filter' => 'executive']);
+$routes->get('executive-tools.php', 'Executive::tools', ['filter' => 'executive']);

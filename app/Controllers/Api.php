@@ -9,7 +9,7 @@ use CodeIgniter\HTTP\ResponseInterface;
 /**
  * CI4 API controller.
  *
- * Each method maps to an action from the original api.php.
+ * Routes preserve the existing API action contract under /api/*.
  * Business logic stays in database.php — this controller is a thin routing
  * wrapper that replicates the original request/response contract.
  */
@@ -119,12 +119,27 @@ class Api extends BaseController
             return $this->jsonError('Event filter is too long.', 400);
         }
         $includeTrackerData = $this->request->getGet('includeTrackerData') === '1';
-        return $this->json(['stats' => daluyan_dashboard_stats(
+        $stats = daluyan_dashboard_stats(
             is_int($days) ? $days : 7,
             $user,
             $event === '' ? null : $event,
             $includeTrackerData
-        )]);
+        );
+        return $this->json(['stats' => $stats]);
+    }
+
+    public function fundRequestsPending(): ResponseInterface
+    {
+        $user = daluyan_current_user();
+        if ($user === null) {
+            return $this->jsonError('Authentication required.', 401);
+        }
+        if (!in_array($user['role'] ?? '', ['adviser', 'executive'], true)
+            && !in_array('CommFIMA', $user['assignments'] ?? [], true)) {
+            return $this->jsonError('CommFIMA access is required.', 403);
+        }
+        $count = (int) daluyan_db()->query("SELECT COUNT(*) FROM fund_requests WHERE status = 'pending'")->fetchColumn();
+        return $this->json(['count' => $count]);
     }
 
     public function dtnRequests(): ResponseInterface

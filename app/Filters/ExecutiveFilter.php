@@ -12,12 +12,18 @@ class ExecutiveFilter implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null)
     {
-        $user = session()->get('user');
+        require_once ROOTPATH . 'database.php';
+        daluyan_session_start();
+        $user = daluyan_current_user();
         if (!$user) {
             return redirect()->to('/login');
         }
         if (!in_array($user['role'], ['adviser', 'executive'], true)) {
-            return redirect()->to('/my-dashboard');
+            $path = trim($request->getUri()->getPath(), '/');
+            $isFundQueue = str_starts_with($path, 'executive/fund-requests');
+            if (!$isFundQueue || !in_array('CommFIMA', $user['assignments'] ?? [], true)) {
+                return redirect()->to('/my-dashboard');
+            }
         }
     }
 

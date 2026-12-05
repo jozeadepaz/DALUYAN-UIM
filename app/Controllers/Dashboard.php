@@ -15,10 +15,6 @@ class Dashboard extends BaseController
         daluyan_session_start();
 
         $user = daluyan_current_user();
-        if ($user === null) {
-            return redirect()->to('/login');
-        }
-
         // Redirect executives/advisers to executive dashboard
         if (in_array($user['role'], ['adviser', 'executive'], true)) {
             return redirect()->to('/executive/dashboard');

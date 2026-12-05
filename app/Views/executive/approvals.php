@@ -8,8 +8,8 @@
       <p class="muted">Verify attendance details before approving or rejecting submitted duty entries.</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <a href="mechanism-tools.html?tool=duty" class="action-button"><i class="fa-solid fa-plus" aria-hidden="true"></i>Log duty entry</a>
-      <a href="mechanism-tools.html?import=duty" class="action-button is-warm"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</a>
+      <a href="<?= base_url('mechanism-tools?tool=duty') ?>" class="action-button"><i class="fa-solid fa-plus" aria-hidden="true"></i>Log duty entry</a>
+      <a href="<?= base_url('mechanism-tools?import=duty') ?>" class="action-button is-warm"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</a>
     </div>
   </section>
 

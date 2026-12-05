@@ -60,6 +60,10 @@
         <span class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-brandAmber/10 text-brandAmber"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span><span><strong class="block text-xs font-medium">Recent records</strong><span class="text-[10px] text-slate-500">Attendance, DTN, and leave activity</span></span></span>
         <i class="fa-solid fa-arrow-right text-[10px] text-slate-500" aria-hidden="true"></i>
       </a>
+      <a href="<?= base_url('executive/fund-requests') ?>" class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 transition hover:border-brandOrange/25 hover:bg-white/[.05]">
+        <span class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-brandOrange/10 text-brandOrange"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i></span><span><strong class="block text-xs font-medium">Fund requests</strong><span class="text-[10px] text-slate-500">CommFIMA review queue</span></span></span>
+        <span id="review-fund-request-count" class="dashboard-sidebar-count is-pending">--</span>
+      </a>
     </div>
   </article>
 </section>
@@ -91,11 +95,13 @@
     document.getElementById('sidebar-attendance-count').textContent = attendanceApprovals;
     document.getElementById('review-dtn-count').textContent = stats.dtnRequests;
     document.getElementById('review-approval-count').textContent = attendanceApprovals;
+    document.getElementById('sidebar-fund-request-count').textContent = stats.pendingFundRequests ?? 0;
+    document.getElementById('review-fund-request-count').textContent = stats.pendingFundRequests ?? 0;
     document.getElementById('stat-attendance').textContent = stats.attendanceEntries;
     document.getElementById('stat-officers').textContent = stats.activeOfficers;
     document.getElementById('stat-hours').textContent = Number(stats.dutyHours).toFixed(2);
-    document.getElementById('stat-pending').textContent = attendanceApprovals + stats.pendingLeaves;
-    document.getElementById('stat-pending-detail').textContent = `${attendanceApprovals} attendance · ${stats.pendingLeaves} leave`;
+    document.getElementById('stat-pending').textContent = attendanceApprovals + stats.pendingLeaves + (stats.pendingFundRequests ?? 0);
+    document.getElementById('stat-pending-detail').textContent = `${attendanceApprovals} attendance · ${stats.pendingLeaves} leave · ${stats.pendingFundRequests ?? 0} fund`;
     document.getElementById('stat-period').textContent = `Last ${days} days`;
     document.getElementById('committee-period').textContent = `Last ${days} days`;
 

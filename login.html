@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+clean folders and file for empty and unused files and codes<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="assets/css/brand.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -145,7 +145,7 @@
     async function initializeSession() {
       const status = document.getElementById('login-status');
       try {
-        const response = await fetch('api.php?action=session', { credentials: 'same-origin' });
+        const response = await fetch('/api/session', { credentials: 'same-origin' });
         if (!response.ok) throw new Error('The login service is unavailable.');
         const data = await response.json();
         csrfToken = data.csrf;
@@ -194,7 +194,7 @@
       }
 
       try {
-        const response = await fetch('api.php?action=login', {
+        const response = await fetch('/api/login', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },

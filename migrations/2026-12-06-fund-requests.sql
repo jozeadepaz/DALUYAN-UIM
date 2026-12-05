@@ -1,0 +1,33 @@
+USE daluyan_uim;
+
+CREATE TABLE IF NOT EXISTS fund_requests (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    request_code VARCHAR(32) NOT NULL,
+    submitter_id BIGINT UNSIGNED NOT NULL,
+    submitter_email VARCHAR(254) NOT NULL,
+    total_amount DECIMAL(12,2) NOT NULL,
+    event_name VARCHAR(180) NOT NULL,
+    complete_event_name VARCHAR(255) NOT NULL,
+    project_head_name VARCHAR(200) NOT NULL,
+    project_head_position VARCHAR(120) NOT NULL,
+    resolution_file VARCHAR(255) NOT NULL,
+    esignature_file VARCHAR(255) NOT NULL,
+    privacy_consent TINYINT(1) NOT NULL DEFAULT 0,
+    status ENUM('pending','released','rejected') NOT NULL DEFAULT 'pending',
+    review_remarks TEXT NULL,
+    reviewed_by BIGINT UNSIGNED NULL,
+    reviewed_at DATETIME NULL,
+    confirmation_email_status ENUM('pending','sent','failed') NOT NULL DEFAULT 'pending',
+    confirmation_sent_at DATETIME NULL,
+    notification_email_status ENUM('pending','sent','failed') NOT NULL DEFAULT 'pending',
+    notification_sent_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_fund_requests_code (request_code),
+    KEY idx_fund_requests_status_created (status, created_at),
+    KEY idx_fund_requests_submitter (submitter_id, created_at),
+    KEY idx_fund_requests_reviewer (reviewed_by),
+    CONSTRAINT fk_fund_requests_submitter FOREIGN KEY (submitter_id) REFERENCES users(id),
+    CONSTRAINT fk_fund_requests_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

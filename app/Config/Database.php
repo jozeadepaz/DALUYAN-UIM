@@ -39,6 +39,11 @@ class Database extends BaseDatabase
         $this->default['username'] = getenv('DALUYAN_DB_USER') ?: '';
         $this->default['password'] = getenv('DALUYAN_DB_PASSWORD') ?: '';
         $this->default['database'] = getenv('DALUYAN_DB_NAME') ?: 'daluyan_uim';
+        $this->default['port'] = (int) (getenv('DALUYAN_DB_PORT') ?: 3306);
+        $dsn = getenv('DALUYAN_CI_DSN');
+        if (is_string($dsn) && $dsn !== '') {
+            $this->default['DSN'] = $dsn;
+        }
         $this->default['DBDebug']  = (ENVIRONMENT !== 'production');
     }
 }

@@ -8,15 +8,6 @@ header('Cache-Control: no-store, private');
 header('X-Content-Type-Options: nosniff');
 
 $currentUser = daluyan_current_user();
-if ($currentUser === null) {
-    header('Location: login.html', true, 302);
-    exit;
-}
-if (in_array($currentUser['role'], ['adviser', 'executive'], true)) {
-    header('Location: executive-dashboard.php', true, 302);
-    exit;
-}
-
 $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
@@ -31,7 +22,7 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="assets/css/brand.css">
   <style>
     :root {
       color-scheme: dark;
@@ -287,7 +278,7 @@ $csrfToken = htmlspecialchars((string) $_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
       if (window.location.protocol === 'file:') {
         throw new Error('Open DALUYAN through its PHP server to load dashboard data; file-based previews cannot access the API.');
       }
-      const response = await fetch(`api.php?action=${encodeURIComponent(action)}${query}`, {
+      const response = await fetch(`/api/${encodeURIComponent(action)}${query.replace(/^&/, '?')}`, {
         credentials: 'same-origin',
         ...options,
         headers: { ...(options.headers || {}), ...(options.method === 'POST' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken } : {}) }
