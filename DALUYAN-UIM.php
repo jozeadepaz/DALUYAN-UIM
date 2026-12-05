@@ -245,6 +245,7 @@ if (daluyan_current_user() !== null) {
     .copy-btn:hover { color: #fff; border-color: rgba(85, 207, 245, .5); background: rgba(85, 207, 245, .12); }
 
     .exec-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem; margin-top: 1.1rem; }
+    .exec-grid-lower { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.1rem; margin-top: 1.1rem; }
     .exec-card {
       position: relative; overflow: hidden;
       border-radius: 1.35rem; padding: 1.3rem;
@@ -369,8 +370,12 @@ if (daluyan_current_user() !== null) {
     /* ---------- Responsive ---------- */
     @media (max-width: 1000px) {
       .exec-grid { grid-template-columns: 1fr; }
+      .exec-grid-lower { grid-template-columns: repeat(2, 1fr); }
       .exec-card { min-height: 0; }
       .footer-top { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 620px) {
+      .exec-grid-lower { grid-template-columns: 1fr; }
     }
     @media (max-width: 900px) {
       .site-nav { display: none; }
@@ -510,6 +515,7 @@ if (daluyan_current_user() !== null) {
         </div>
 
         <div class="exec-grid" id="executive-list" aria-live="polite">Loading current executive information…</div>
+        <div class="exec-grid-lower" id="executive-list-lower" aria-live="polite"></div>
       </div>
     </section>
 
@@ -646,6 +652,14 @@ if (daluyan_current_user() !== null) {
       const adviser = councilDatabase.find((person) => categoriesOf(person).includes('Adviser'));
       const executives = councilDatabase.filter((person) => categoriesOf(person).includes('Executives'));
 
+      const HIGHER_EXEC_ROLES = ['President', 'VPIA', 'VPEA'];
+      const higherExecs = executives.filter((person) =>
+        HIGHER_EXEC_ROLES.some((title) => person.role && person.role.includes(title))
+      );
+      const regularExecs = executives.filter((person) =>
+        !HIGHER_EXEC_ROLES.some((title) => person.role && person.role.includes(title))
+      );
+
       adviserEl.innerHTML = adviser
         ? `<span class="adviser-icon" aria-hidden="true"><i class="fa-solid ${escapeHtml(adviser.icon || 'fa-user-tie')}"></i></span>
           <div>
@@ -660,7 +674,8 @@ if (daluyan_current_user() !== null) {
         : '<div>Adviser information is not listed in the current directory.</div>';
 
       const cardColors = ['exec-cyan', 'exec-orange', 'exec-amber'];
-      executivesEl.innerHTML = executives.map((person, index) => {
+
+      function buildCard(person, index) {
         const email = escapeHtml(person.email);
         const role = escapeHtml(person.role);
         return `<article class="exec-card ${cardColors[index % cardColors.length]}">
@@ -675,7 +690,13 @@ if (daluyan_current_user() !== null) {
             <button type="button" class="copy-btn" data-copy="${email}" aria-label="Copy ${escapeHtml(person.name)} email" title="Copy email"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
           </div>
         </article>`;
-      }).join('') || '<p>No executives are listed in the current directory.</p>';
+      }
+
+      executivesEl.innerHTML = higherExecs.map((person, index) => buildCard(person, index)).join('')
+        || '<p>No executives are listed in the current directory.</p>';
+
+      const lowerEl = document.getElementById('executive-list-lower');
+      lowerEl.innerHTML = regularExecs.map((person, index) => buildCard(person, index)).join('');
     }
 
     function renderDirectoryTabs() {
