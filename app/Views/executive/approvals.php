@@ -9,14 +9,14 @@ $canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
   <section class="hero">
     <div>
       <span class="eyebrow">Duty review queue</span>
-      <h1>Pending <span class="grad-brand">approvals</span></h1>
-      <p class="muted">Verify attendance details before approving or rejecting submitted duty entries.</p>
+      <h1>Pending <span class="grad-brand">Approvals</span></h1>
     </div>
     <div class="flex flex-wrap gap-2">
-      <button type="button" data-mechanism="duty" class="action-button"><i class="fa-solid fa-plus" aria-hidden="true"></i>Log duty entry</button>
+      <button type="button" data-duty-punch="check_in" class="action-button is-warm"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>Time in</button>
+      <button type="button" data-duty-punch="check_out" class="action-button"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Time out</button>
       <?php if ($canImportMechanisms): ?>
-      <button type="button" data-mechanism-import="duty" class="action-button is-warm"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</button>
-      <?php endif; ?>
+      <button type="button" data-mechanism-import="duty" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</button>
+      <?php endif ?>
     </div>
   </section>
 
@@ -28,7 +28,7 @@ $canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
 
   <section class="panel overflow-hidden">
     <div class="panel-head flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-      <div><h2 class="text-sm font-semibold">Pending duty entries</h2><p class="mt-1 text-[11px] text-slate-500">Confirm the officer, event, venue, and entry type before choosing a decision.</p></div>
+      <div><h2 class="text-sm font-semibold">Pending Duty Entries</h2><p class="mt-1 text-[11px] text-slate-500">Confirm the officer, event, venue, and entry type before choosing a decision.</p></div>
       <div class="grid w-full gap-3 lg:max-w-sm">
         <label class="period-control">Event / shift
           <select id="attendance-event-filter" class="field" aria-label="Filter approvals by event"><option value="">All events</option></select>

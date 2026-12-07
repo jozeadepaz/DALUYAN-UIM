@@ -12,7 +12,10 @@
   const eventImportModal = byId('event-import-modal');
   const eventImportForm = byId('event-import-form');
   // Column names double as the workbook headers of the downloadable template.
-  const eventImportColumns = ['eventName', 'eventDate', 'venue'];
+  // The schedule window is optional, so a file without the two time columns
+  // still imports its events as all-day schedules.
+  const eventImportColumns = ['eventName', 'eventDate', 'venue', 'startTime', 'endTime'];
+  const eventImportRequiredColumns = ['eventName', 'eventDate', 'venue'];
   const dutyLabels = { check_in: 'Check-in', check_out: 'Check-out', on_call: 'On-call' };
   const attendanceStatusLabels = { checked_in: 'Checked in', complete: 'Complete', on_call: 'On call' };
   const pageParameters = new URLSearchParams(window.location.search);
@@ -36,6 +39,22 @@
     return Number.isNaN(date.getTime())
       ? window.execDashboardEscape(value)
       : window.execDashboardEscape(date.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }));
+  }
+
+  // Event times are stored as HH:MM:SS; the cards and the member clock only show
+  // hours and minutes.
+  function formatClockTime(value) {
+    if (!value) return '';
+    const [hours, minutes] = String(value).slice(0, 5).split(':').map(Number);
+    if (Number.isNaN(hours) || Number.isNaN(minutes)) return window.execDashboardEscape(value);
+    const suffix = hours >= 12 ? 'PM' : 'AM';
+    const display = hours % 12 === 0 ? 12 : hours % 12;
+    return `${display}:${String(minutes).padStart(2, '0')} ${suffix}`;
+  }
+
+  function formatEventWindow(item) {
+    if (!item.startTime || !item.endTime) return 'All day';
+    return `${formatClockTime(item.startTime)} – ${formatClockTime(item.endTime)}`;
   }
 
   function updateEventFilterOptions(events) {
@@ -98,6 +117,7 @@
         </div>
         <div class="attendance-event-meta">
           <span><i class="fa-regular fa-calendar" aria-hidden="true"></i>${formatEventDate(item.eventDate)}</span>
+          <span><i class="fa-regular fa-clock" aria-hidden="true"></i>${formatEventWindow(item)}</span>
           <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i>${window.execDashboardEscape(item.venue || 'Venue not recorded')}</span>
         </div>
         <div class="attendance-event-footer">
@@ -120,11 +140,13 @@
     byId('event-id').value = selectedEvent ? selectedEvent.id : '';
     byId('event-name').value = selectedEvent ? selectedEvent.name : '';
     byId('event-date').value = selectedEvent ? selectedEvent.eventDate : '';
+    byId('event-start-time').value = selectedEvent ? (selectedEvent.startTime || '') : '';
+    byId('event-end-time').value = selectedEvent ? (selectedEvent.endTime || '') : '';
     byId('event-venue').value = selectedEvent ? selectedEvent.venue : '';
-    byId('event-modal-title').textContent = selectedEvent ? 'Edit event' : 'Create event';
+    byId('event-modal-title').textContent = selectedEvent ? 'Edit Event' : 'Create Event';
     byId('event-modal-error').textContent = '';
     byId('event-modal-error').classList.add('hidden');
-    byId('event-save').innerHTML = `<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>${selectedEvent ? 'Save changes' : 'Create event'}`;
+    byId('event-save').innerHTML = `<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>${selectedEvent ? 'Save Changes' : 'Create Event'}`;
     eventModal.classList.remove('hidden');
     eventModal.classList.add('flex');
     byId('event-name').focus();
@@ -151,6 +173,8 @@
           id: eventId ? Number(eventId) : null,
           name: byId('event-name').value,
           date: byId('event-date').value,
+          startTime: byId('event-start-time').value,
+          endTime: byId('event-end-time').value,
           venue: byId('event-venue').value
         })
       });
@@ -207,13 +231,19 @@
   }
 
   // Excel keeps a typed date as a serial number while the API reads
-  // YYYY-MM-DD, so serial cells are converted and text cells are trimmed.
+  // YYYY-MM-DD, so serial cells are converted and text cells are trimmed. A
+  // typed time is a fraction of a day and is converted to HH:MM the same way.
   function eventImportCellValue(column, value) {
     if (typeof value === 'number' && column === 'eventDate') {
       const date = window.XLSX.SSF.parse_date_code(value);
       if (!date) return String(value);
       const pad = part => String(part).padStart(2, '0');
       return `${date.y}-${pad(date.m)}-${pad(date.d)}`;
+    }
+    if (typeof value === 'number' && (column === 'startTime' || column === 'endTime')) {
+      const minutesOfDay = Math.round(value * 24 * 60) % (24 * 60);
+      const pad = part => String(part).padStart(2, '0');
+      return `${pad(Math.floor(minutesOfDay / 60))}:${pad(minutesOfDay % 60)}`;
     }
     return String(value ?? '').trim();
   }
@@ -242,14 +272,21 @@
         throw new Error('The first worksheet contains duplicate column headers.');
       }
       const positions = new Map(headers.map((header, index) => [header, index]));
-      const missing = eventImportColumns.filter(column => !positions.has(column.toLowerCase()));
+      const missing = eventImportRequiredColumns.filter(column => !positions.has(column.toLowerCase()));
       if (missing.length) throw new Error(`Missing required columns: ${missing.join(', ')}.`);
+      // Only the columns the sheet actually carries are sent, so a file without
+      // the optional time columns leaves an existing event window untouched.
       const rows = data.slice(1)
         .filter(cells => cells.some(value => String(value ?? '').trim() !== ''))
-        .map(cells => Object.fromEntries(eventImportColumns.map(column => [
-          column,
-          eventImportCellValue(column, cells[positions.get(column.toLowerCase())])
-        ])));
+        .map(cells => {
+          const row = {};
+          for (const column of eventImportColumns) {
+            const index = positions.get(column.toLowerCase());
+            if (index === undefined) continue;
+            row[column] = eventImportCellValue(column, cells[index]);
+          }
+          return row;
+        });
       if (!rows.length) throw new Error('The worksheet has no data rows to import.');
       if (rows.length > 100) throw new Error('Import up to 100 data rows per file.');
       const result = await window.execDashboardRequest('import-events', {
@@ -339,13 +376,19 @@
     }).join('');
     byId('attendance-hours-chart').innerHTML = chartRows || '<p class="empty-state">No attendance activity in this reporting period.</p>';
 
-    const committeeRows = stats.byCommittee.map(item => `<tr>
-      <td>${window.execDashboardEscape(item.committee)}</td>
-      <td>${item.entries}</td>
-      <td>${item.officers}</td>
-      <td>${Number(item.hours).toFixed(2)} hrs</td>
-      <td>${item.entries ? (Number(item.hours) / item.entries).toFixed(2) : '0.00'} hrs</td>
-    </tr>`).join('');
+    // The committee rows carry the attendance count as `attendance`; `records`
+    // there folds in DTN and leave activity, so it cannot divide duty hours.
+    const committeeRows = stats.byCommittee.map(item => {
+      const entries = Number(item.attendance) || 0;
+      const hours = Number(item.hours) || 0;
+      return `<tr>
+      <td>${window.execDashboardEscape(item.committee || item.name)}</td>
+      <td>${entries}</td>
+      <td>${Number(item.officers) || 0}</td>
+      <td>${hours.toFixed(2)} hrs</td>
+      <td>${entries ? (hours / entries).toFixed(2) : '0.00'} hrs</td>
+    </tr>`;
+    }).join('');
     byId('attendance-committee-report').innerHTML = committeeRows
       ? `<table><thead><tr><th>Committee</th><th>Entries</th><th>Officers</th><th>Duty hours</th><th>Avg / entry</th></tr></thead><tbody>${committeeRows}</tbody></table>`
       : '<p class="empty-state">No committee attendance in this reporting period.</p>';

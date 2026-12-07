@@ -9,6 +9,6 @@ Options -Indexes
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
 
-<FilesMatch "(?i)^(?:\.env(?:\..*)?|composer\.(?:json|lock)|README\.md|schema\.sql|seed-database\.php|manage-user\.php|database\.php|router\.php|.*\.(?:sql|log|ini|bak|old|dist|phar))$">
+<FilesMatch "(?i)^(?:\.env(?:\..*)?|composer\.(?:json|lock)|README\.md|schema\.sql|seed-database\.php|manage-user\.php|database\.php|.*\.(?:sql|log|ini|bak|old|dist|phar))$">
     Require all denied
 </FilesMatch>

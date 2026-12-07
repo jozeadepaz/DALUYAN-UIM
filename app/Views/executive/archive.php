@@ -40,7 +40,6 @@ $approved = 0;
 $rejected = 0;
 $thisMonth = 0;
 $types = [];
-$committees = [];
 foreach ($documents as $document) {
     $status = (string) $document['status'];
     if ($status === 'approved' || $status === 'released') {
@@ -59,12 +58,24 @@ foreach ($documents as $document) {
         $thisMonth++;
     }
     $types[$document['typeKey']] = $typeMeta[$document['typeKey']]['label'] ?? (string) $document['type'];
-    if ((string) $document['committee'] !== '') {
-        $committees[(string) $document['committee']] = true;
-    }
 }
 ksort($types);
-ksort($committees);
+
+// The filter lists every council committee, not only the ones already decided,
+// so an empty seat stays selectable instead of disappearing from the dropdown.
+// The adviser seat is a faculty appointment rather than a committee, so a
+// document filed under it never turns "SSC Faculty Adviser" into a choice.
+$committeeChoices = daluyan_committee_filter_choices();
+foreach ($documents as $document) {
+    $key = (string) ($document['committeeKey'] ?? '');
+    if ($key === '' || $key === 'Adviser' || isset($committeeChoices[$key])) {
+        continue;
+    }
+    // A record filed under a seat the directory no longer lists still needs its
+    // own choice, otherwise those rows vanish as soon as a committee is picked.
+    $committeeChoices[$key] = (string) $document['committee'] !== '' ? (string) $document['committee'] : $key;
+}
+ksort($committeeChoices);
 $preselectedType = (string) ($_GET['type'] ?? '');
 if (!isset($types[$preselectedType])) {
     $preselectedType = '';
@@ -78,12 +89,7 @@ if (!isset($types[$preselectedType])) {
 <section class="hero">
   <div>
     <span class="eyebrow">Council records · Archive</span>
-    <h1>Reviewed <span class="grad-brand">documents</span></h1>
-    <p class="muted">Every decided request is filed here with its reference, approver, decision timestamp, and remarks. Attendance, DTN, leave, and fund records share one archive and are not repeated in the review queues.</p>
-  </div>
-  <div class="flex flex-wrap gap-2">
-    <a href="<?= base_url('executive/leave') ?>" class="action-button"><i class="fa-solid fa-file-signature" aria-hidden="true"></i>Leave review queue</a>
-    <a href="<?= base_url('executive/records') ?>" class="action-button"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>Recent records</a>
+    <h1>Reviewed <span class="grad-brand">Documents</span></h1>
   </div>
 </section>
 
@@ -101,7 +107,7 @@ if (!isset($types[$preselectedType])) {
 <section class="panel overflow-hidden">
   <div class="panel-head flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
     <div>
-      <h2 class="text-sm font-semibold">Document archive</h2>
+      <h2 class="text-sm font-semibold">Document Archive</h2>
       <p class="mt-1 text-[11px] text-slate-500">Search by reference, officer, or event, then narrow by record type, decision, or committee.</p>
     </div>
     <div class="grid w-full gap-2 sm:grid-cols-2 xl:max-w-3xl xl:grid-cols-[1fr_170px_160px_200px]">
@@ -119,8 +125,8 @@ if (!isset($types[$preselectedType])) {
       </select></label>
       <label><span class="sr-only">Filter by committee</span><select id="archive-committee" class="field">
         <option value="">All committees</option>
-        <?php foreach (array_keys($committees) as $committee): ?>
-        <option value="<?= esc($committee) ?>"><?= esc($committee) ?></option>
+        <?php foreach ($committeeChoices as $key => $label): ?>
+        <option value="<?= esc($key) ?>"><?= esc($label) ?></option>
         <?php endforeach; ?>
       </select></label>
     </div>
@@ -144,7 +150,7 @@ if (!isset($types[$preselectedType])) {
         ]));
         $rowId = 'archive-row-' . $index;
         ?>
-        <tr id="<?= $rowId ?>" data-archive-row data-type="<?= esc($document['typeKey']) ?>" data-status="<?= esc($statusKey) ?>" data-committee="<?= esc($document['committee']) ?>" data-search="<?= esc($searchText) ?>">
+        <tr id="<?= $rowId ?>" data-archive-row data-type="<?= esc($document['typeKey']) ?>" data-status="<?= esc($statusKey) ?>" data-committee="<?= esc((string) ($document['committeeKey'] ?? '')) ?>" data-search="<?= esc($searchText) ?>">
           <td><span class="status-tag"><i class="fa-solid <?= esc($meta['icon']) ?> mr-1.5" aria-hidden="true"></i><?= esc($meta['label']) ?></span></td>
           <td class="whitespace-nowrap font-mono text-xs font-semibold text-brandCyan"><?= esc($document['reference']) ?></td>
           <td>

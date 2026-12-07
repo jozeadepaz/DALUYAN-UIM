@@ -27,39 +27,61 @@ $roleLabels      = [
     'officer'           => 'Council Officer',
 ];
 $safeRole        = esc($roleLabels[$roleKey] ?? ucfirst(str_replace('_', ' ', $roleKey)));
+// The header carries the signed-in officer the way the member dashboard does:
+// their name over the seat they hold, falling back to the role label when the
+// directory record has no seat for them yet.
+$nameRaw         = trim((string) ($user['name'] ?? ''));
+$displayName     = esc($nameRaw !== '' ? $nameRaw : 'Council officer');
+$positionRaw     = trim((string) ($user['position'] ?? '')) !== ''
+    ? trim((string) $user['position'])
+    : trim((string) ($user['dtnPosition'] ?? ''));
+$displayPosition = $positionRaw !== '' ? esc($positionRaw) : $safeRole;
 $csrfJson        = json_encode((string) ($csrfToken ?? ''), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
 $hasFullDashboard = daluyan_is_executive_workspace_user($user);
 
+// The Attendance group holds the duty tracker plus the queues that read it, so a
+// reviewer moves between the clock-in log, events, reports, approvals, and leave
+// without leaving the group. A row may carry its own badge id: leave keeps
+// 'sidebar-leave-count' so its number reports that queue alone and never borrows
+// the attendance badge.
 $attendancePages = [
-    ['attendance', 'executive/attendance', 'Attendance',       'fa-clipboard-user'],
-    ['events',     'executive/events',     'Events',           'fa-calendar-days'],
-    ['reports',    'executive/reports',    'Reports & Export', 'fa-chart-column'],
-    ['approvals',  'executive/approvals',  'Pending approvals','fa-user-check'],
+    ['attendance', 'executive/attendance', 'Attendance',        'fa-clipboard-user', null],
+    ['events',     'executive/events',     'Events',            'fa-calendar-days',  null],
+    ['reports',    'executive/reports',    'Reports & Export',  'fa-chart-column',   null],
+    ['approvals',  'executive/approvals',  'Pending Approvals', 'fa-user-check',     null],
+    ['leave',      'executive/leave',      'Leave Of Absence',  'fa-file-signature', 'sidebar-leave-count'],
 ];
 
 $canReviewFundRequests = daluyan_can_review_fund_requests($user);
+$canManageAccounts     = daluyan_can_manage_accounts($user);
 
 $navigation = $hasFullDashboard ? [
     ['overview',   'executive/dashboard',  'Dashboard',         'fa-chart-pie',      null],
-    ['dtn',        'executive/dtn',        'DTN requests',      'fa-hashtag',        'sidebar-dtn-count'],
-    ['leave',      'executive/leave',      'Leave of absence',  'fa-file-signature', 'sidebar-leave-count'],
-    ['fund-requests', 'executive/fund-requests', 'Fund requests', 'fa-file-invoice-dollar', 'sidebar-fund-request-count'],
+    ['dtn',        'executive/dtn',        'Document Tracking Number Requests', 'fa-hashtag', 'sidebar-dtn-count'],
+    ['fund-requests', 'executive/fund-requests', 'Fund Requests', 'fa-file-invoice-dollar', 'sidebar-fund-request-count'],
     ['approvals',  'executive/approvals',  'Attendance',        'fa-user-clock',     'sidebar-attendance-count'],
     ['committees', 'executive/committees', 'Activation',        'fa-toggle-on',      null],
-    ['records',    'executive/records',    'Recent records',    'fa-clock-rotate-left', null],
+    ['records',    'executive/records',    'Recent Records',    'fa-clock-rotate-left', null],
     ['archive',    'executive/archive',    'Archive',           'fa-box-archive',    null],
 ] : [];
 // The fund queue is only reachable for accounts that may review fund requests,
 // so the entry is removed instead of leading to a refused page. Reviewers who
 // do not hold the full workspace (CommFIMA only) keep that single entry.
 if (!$hasFullDashboard && $canReviewFundRequests) {
-    $navigation[] = ['fund-requests', 'executive/fund-requests', 'Fund requests', 'fa-file-invoice-dollar', 'sidebar-fund-request-count'];
+    $navigation[] = ['fund-requests', 'executive/fund-requests', 'Fund Requests', 'fa-file-invoice-dollar', 'sidebar-fund-request-count'];
 }
+// Activation stays with the adviser and the higher executives, and the fund
+// queue with the finance seats and their oversight, so each entry is dropped
+// for the accounts the page itself would refuse.
 $navigation = array_values(array_filter(
     $navigation,
-    static fn (array $item): bool => $item[0] !== 'fund-requests' || $canReviewFundRequests
+    static fn (array $item): bool => ($item[0] !== 'fund-requests' || $canReviewFundRequests)
+        && ($item[0] !== 'committees' || $canManageAccounts)
 ));
+// Every account owns a profile page, including CommFIMA-only reviewers. It sits
+// in the header next to Sign Out rather than in the sidebar, so the navigation
+// carries only the queues.
 
 // Sidebar badges are resolved server-side so every request entry shows the
 // number its queue reports, instead of a "--" placeholder that only the pages
@@ -72,7 +94,9 @@ $sidebarCountKeys = [
     'sidebar-attendance-count'    => 'attendance',
 ];
 
-$brandHref = $hasFullDashboard ? base_url('executive/dashboard') : base_url('executive/fund-requests');
+$brandHref = $hasFullDashboard
+    ? base_url('executive/dashboard')
+    : ($canReviewFundRequests ? base_url('executive/fund-requests') : base_url('my-dashboard'));
 
 $attendancePageKeys = array_column($attendancePages, 0);
 $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
@@ -90,6 +114,8 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="<?= base_url('assets/css/brand.css') ?>">
+  <script src="<?= base_url('assets/js/page-buffer.js') ?>"></script>
+  <script src="<?= base_url('assets/js/local-clock.js') ?>"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -113,22 +139,34 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
     window.execDashboardCsrf = <?= $csrfJson ?>;
     window.execDashboardRequest = async (action, options = {}, query = '') => {
       if (window.location.protocol === 'file:') throw new Error('Open DALUYAN through its PHP server to load dashboard data.');
-      const response = await fetch(`<?= base_url('api/') ?>${encodeURIComponent(action)}${query.replace(/^&/, '?')}`, {
-        credentials: 'same-origin',
-        ...options,
-        headers: {
-          ...(options.headers || {}),
-          ...(options.method === 'POST' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': window.execDashboardCsrf } : {})
+      // Reads may sit behind the loading buffer when the server is slow; the
+      // actions (POST) keep reporting through the page instead.
+      const buffered = (options.method || 'GET').toUpperCase() === 'GET' && Boolean(window.daluyanBuffer);
+      if (buffered) window.daluyanBuffer.start('Loading data\u2026');
+      try {
+        // A multipart post carries a file, so the browser sets its own boundary
+        // and the JSON content type is only applied to plain payloads.
+        const multipart = options.body instanceof FormData;
+        const response = await fetch(`<?= base_url('api/') ?>${encodeURIComponent(action)}${query.replace(/^&/, '?')}`, {
+          credentials: 'same-origin',
+          ...options,
+          headers: {
+            ...(options.headers || {}),
+            ...(options.method === 'POST' ? (multipart ? {} : { 'Content-Type': 'application/json' }) : {}),
+            ...(options.method === 'POST' ? { 'X-CSRF-Token': window.execDashboardCsrf } : {})
+          }
+        });
+        if (!(response.headers.get('Content-Type') || '').toLowerCase().includes('application/json')) {
+          throw new Error('The dashboard service returned an unexpected response. Open DALUYAN through its PHP server.');
         }
-      });
-      if (!(response.headers.get('Content-Type') || '').toLowerCase().includes('application/json')) {
-        throw new Error('The dashboard service returned an unexpected response. Open DALUYAN through its PHP server.');
+        let data;
+        try { data = await response.json(); } catch { throw new Error('The dashboard service returned invalid JSON.'); }
+        if (response.status === 401) { window.location.replace('<?= base_url('login') ?>'); throw new Error('Your session has ended. Log in again.'); }
+        if (!response.ok) throw new Error(data.error || 'Unable to load dashboard data.');
+        return data;
+      } finally {
+        if (buffered) window.daluyanBuffer.stop();
       }
-      let data;
-      try { data = await response.json(); } catch { throw new Error('The dashboard service returned invalid JSON.'); }
-      if (response.status === 401) { window.location.replace('<?= base_url('login') ?>'); throw new Error('Your session has ended. Log in again.'); }
-      if (!response.ok) throw new Error(data.error || 'Unable to load dashboard data.');
-      return data;
     };
     window.execDashboardEscape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
     window.execDashboardDate = value => {
@@ -150,7 +188,6 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
   <div class="dashboard-app dashboard-surface min-h-screen">
     <div class="dashboard-topline">
       <span><i class="fa-solid fa-graduation-cap mr-2"></i><strong class="text-white">Batangas State University</strong> · ARASOF-Nasugbu Campus</span>
-      <span><i class="fa-solid fa-shield-halved mr-2"></i><?= $safeRole ?> workspace</span>
     </div>
     <div class="dashboard-layout">
       <aside id="dashboard-sidebar" class="dashboard-sidebar" aria-label="Executive dashboard navigation">
@@ -169,9 +206,10 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
               <i class="fa-solid fa-chevron-down dashboard-sidebar-caret" aria-hidden="true"></i>
             </summary>
             <div class="dashboard-sidebar-subnav">
-              <?php foreach ($attendancePages as [$tabKey, $tabHref, $tabLabel, $tabIcon]): ?>
+              <?php foreach ($attendancePages as [$tabKey, $tabHref, $tabLabel, $tabIcon, $tabCountId]): ?>
               <a class="dashboard-sidebar-sublink" href="<?= base_url(esc($tabHref)) ?>"<?= $activePage === $tabKey ? ' aria-current="page"' : '' ?>>
                 <i class="fa-solid <?= esc($tabIcon) ?>" aria-hidden="true"></i><?= esc($tabLabel) ?>
+                <?php if ($tabCountId !== null): ?><span id="<?= esc($tabCountId) ?>" class="dashboard-sidebar-count"><?= (int) ($sidebarCounts[$sidebarCountKeys[$tabCountId] ?? ''] ?? 0) ?></span><?php endif; ?>
               </a>
               <?php endforeach; ?>
             </div>
@@ -184,10 +222,6 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
           <?php endif; ?>
           <?php endforeach; ?>
         </nav>
-        <div class="dashboard-sidebar-help">
-          <strong><i class="fa-solid fa-circle-info mr-2" aria-hidden="true"></i>Quick guide</strong>
-          <p><?= $hasFullDashboard ? 'Expand Attendance to view records, events, reports, and pending approvals.' : 'Open Fund requests to review the resolutions and e-signatures submitted by council officers.' ?></p>
-        </div>
         <p class="dashboard-sidebar-foot">Council operations · <?= $safeRole ?> view</p>
       </aside>
       <button id="dashboard-overlay" class="dashboard-overlay" type="button" aria-label="Close navigation" hidden></button>
@@ -195,10 +229,15 @@ $isAttendancePage   = in_array($activePage, $attendancePageKeys, true);
         <header class="dashboard-header">
           <div class="flex min-w-0 items-center gap-3">
             <button id="dashboard-menu" class="dashboard-mobile-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="dashboard-sidebar"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
-            <div class="min-w-0"><p class="dashboard-header-copy">Student Council Operations</p><p class="dashboard-header-title">Workspace / <?= $safeHeaderTitle ?></p></div>
+            <div class="min-w-0"><p class="dashboard-header-copy">Student Council Operations</p><p class="dashboard-header-title"><?= $safeHeaderTitle ?></p></div>
           </div>
           <div class="flex items-center gap-3 text-xs">
-            <span class="hidden sm:inline-flex items-center gap-2 rounded-full border border-brandAmber/30 bg-brandAmber/10 px-3 py-1.5 text-brandAmber"><i class="fa-solid fa-user-shield" aria-hidden="true"></i><?= $safeRole ?> view</span>
+            <span class="dashboard-clock"><i class="fa-regular fa-clock" aria-hidden="true"></i><time data-local-clock><?= esc(date('D, M j, Y') . ' · ' . date('g:i:s A')) ?></time></span>
+            <span class="hidden text-right leading-tight sm:block">
+              <span class="block text-sm font-semibold text-white"><?= $displayName ?></span>
+              <span class="block text-slate-400"><?= $displayPosition ?></span>
+            </span>
+            <a href="<?= base_url('profile') ?>" class="rounded-lg border border-white/15 px-3 py-2 text-slate-300 hover:text-white transition-colors"><i class="fa-solid fa-id-badge mr-2" aria-hidden="true"></i>My Profile</a>
             <button id="sign-out" type="button" class="rounded-lg border border-white/15 px-3 py-2 text-slate-300 hover:text-white transition-colors"><i class="fa-solid fa-arrow-right-from-bracket mr-2" aria-hidden="true"></i>Sign Out</button>
           </div>
         </header>

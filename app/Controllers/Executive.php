@@ -33,44 +33,52 @@ class Executive extends BaseController
 
     public function dashboard(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        return $this->dashboardView('overview', 'Dashboard', 'Executive dashboard', 'dashboard');
+        return $this->dashboardView('overview', 'Dashboard', 'Executive Dashboard', 'dashboard');
     }
 
     public function dtn(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        return $this->dashboardView('dtn', 'DTN requests', 'DTN request review', 'dtn');
+        return $this->dashboardView('dtn', 'Document Tracking Number Requests', 'Document Tracking Number Requests', 'dtn');
     }
 
     public function approvals(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        return $this->dashboardView('approvals', 'Pending Attendance Approvals', 'Pending attendance approvals', 'approvals');
+        return $this->dashboardView('approvals', 'Pending Attendance Approvals', 'Pending Attendance Approvals', 'approvals');
     }
 
     public function attendance(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        return $this->dashboardView('attendance', 'Attendance', 'Attendance tracker', 'attendance');
+        return $this->dashboardView('attendance', 'Attendance', 'Attendance Tracker', 'attendance');
     }
 
     public function events(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        return $this->dashboardView('events', 'Events', 'Event attendance', 'events');
+        return $this->dashboardView('events', 'Events', 'Event Attendance', 'events');
     }
 
     public function reports(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        return $this->dashboardView('reports', 'Attendance Reports & Export', 'Attendance reports', 'attendance_reports');
+        return $this->dashboardView('reports', 'Attendance Reports & Export', 'Attendance Reports & Export', 'attendance_reports');
     }
 
-    public function committees(): string|\CodeIgniter\HTTP\RedirectResponse
+    public function committees(): string|ResponseInterface
     {
-        return $this->dashboardView('committees', 'Activation', 'Account activation', 'committees');
+        // Account activation is an oversight control, so the adviser and the
+        // higher executives are the only accounts that may open it even though
+        // the rest of the workspace is shared with every executive.
+        $user = $this->boot();
+        if (!daluyan_can_manage_accounts($user)) {
+            return $this->response->setStatusCode(403)
+                ->setBody('Only the adviser and the higher executives can open account activation.');
+        }
+        return $this->dashboardView('committees', 'Activation', 'Account Activation', 'committees');
     }
 
     public function leave(): string|\CodeIgniter\HTTP\RedirectResponse
     {
         $user = $this->boot();
         $canReviewLeave = daluyan_can_review_leave($user);
-        return $this->dashboardView('leave', 'Leave review', 'Leave review queue', 'leave', [
+        return $this->dashboardView('leave', 'Leave Review', 'Leave Review Queue', 'leave', [
             'canReviewLeave' => $canReviewLeave,
             'queue'   => $canReviewLeave ? daluyan_leave_queue($user) : [],
             'summary' => $canReviewLeave ? daluyan_leave_review_summary($user)
@@ -104,13 +112,13 @@ class Executive extends BaseController
     public function archive(): string|\CodeIgniter\HTTP\RedirectResponse
     {
         $user = $this->boot();
-        return $this->dashboardView('archive', 'Archive', 'Reviewed documents archive', 'archive', [
+        return $this->dashboardView('archive', 'Archive', 'Reviewed Documents Archive', 'archive', [
             'documents' => daluyan_archive_documents($user),
         ]);
     }
 
     public function records(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        return $this->dashboardView('records', 'Recent records', 'Council record register', 'records');
+        return $this->dashboardView('records', 'Recent Records', 'Council Record Register', 'records');
     }
 }

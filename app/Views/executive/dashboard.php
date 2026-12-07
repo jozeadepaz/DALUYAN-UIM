@@ -14,8 +14,7 @@ $canReviewFunds = daluyan_can_review_fund_requests($user);
 <section class="hero">
   <div>
     <span class="eyebrow">Council operations</span>
-    <h1>Attendance <span class="grad-brand">overview</span></h1>
-    <p class="muted">A snapshot of council activity, outstanding reviews, and committee participation.</p>
+    <h1>Attendance <span class="grad-brand">Overview</span></h1>
   </div>
   <label class="period-control">Reporting period
     <select id="report-period" class="field" aria-label="Reporting period">
@@ -28,36 +27,40 @@ $canReviewFunds = daluyan_can_review_fund_requests($user);
 
 <section class="panel overflow-hidden">
   <div class="panel-head">
-    <h2 class="text-sm font-semibold">Mechanism tools</h2>
+    <h2 class="text-sm font-semibold">Mechanism Tools</h2>
     <p class="mt-1 text-[11px] text-slate-500">File a form or import council records without leaving the dashboard.</p>
   </div>
-  <div class="grid gap-3 px-4 pt-4 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="grid gap-3 px-4 pt-4 sm:grid-cols-2 xl:grid-cols-5">
     <button type="button" data-mechanism="dtn" class="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 text-left transition hover:border-brandCyan/25 hover:bg-white/[.05]">
       <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brandCyan/10 text-brandCyan"><i class="fa-solid fa-hashtag" aria-hidden="true"></i></span>
       <span class="min-w-0"><strong class="block text-xs font-medium">Request DTN</strong><span class="text-[10px] text-slate-500">Document tracking number</span></span>
     </button>
-    <button type="button" data-mechanism="duty" class="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 text-left transition hover:border-brandOrange/25 hover:bg-white/[.05]">
-      <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brandOrange/10 text-brandOrange"><i class="fa-solid fa-clipboard-user" aria-hidden="true"></i></span>
-      <span class="min-w-0"><strong class="block text-xs font-medium">Log attendance</strong><span class="text-[10px] text-slate-500">Event duty tracker</span></span>
+    <button type="button" data-duty-punch="check_in" class="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 text-left transition hover:border-brandOrange/25 hover:bg-white/[.05]">
+      <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brandOrange/10 text-brandOrange"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i></span>
+      <span class="min-w-0"><strong class="block text-xs font-medium">Time In</strong><span class="text-[10px] text-slate-500">Start a duty shift</span></span>
+    </button>
+    <button type="button" data-duty-punch="check_out" class="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 text-left transition hover:border-brandOrange/25 hover:bg-white/[.05]">
+      <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brandOrange/10 text-brandOrange"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></span>
+      <span class="min-w-0"><strong class="block text-xs font-medium">Time Out</strong><span class="text-[10px] text-slate-500">Close the open shift</span></span>
     </button>
     <button type="button" data-mechanism="leave" class="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 text-left transition hover:border-brandAmber/25 hover:bg-white/[.05]">
       <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brandAmber/10 text-brandAmber"><i class="fa-solid fa-file-signature" aria-hidden="true"></i></span>
-      <span class="min-w-0"><strong class="block text-xs font-medium">File leave</strong><span class="text-[10px] text-slate-500">Leave of absence</span></span>
+      <span class="min-w-0"><strong class="block text-xs font-medium">File Leave</strong><span class="text-[10px] text-slate-500">Leave of absence</span></span>
     </button>
     <button type="button" data-mechanism="fund" class="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 text-left transition hover:border-emerald-400/25 hover:bg-white/[.05]">
       <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-400/10 text-emerald-300"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i></span>
-      <span class="min-w-0"><strong class="block text-xs font-medium">Submit fund request</strong><span class="text-[10px] text-slate-500">Resolution and e-signature</span></span>
+      <span class="min-w-0"><strong class="block text-xs font-medium">Submit Fund Request</strong><span class="text-[10px] text-slate-500">Resolution and e-signature</span></span>
     </button>
   </div>
   <?php if ($canImportMechanisms || $canReviewFunds): ?>
   <div class="flex flex-wrap gap-3 px-4 py-4">
     <?php if ($canImportMechanisms): ?>
-    <button type="button" data-mechanism-import="dtn" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import DTN requests</button>
-    <button type="button" data-mechanism-import="duty" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty entries</button>
-    <button type="button" data-mechanism-import="leave" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import leave requests</button>
+    <button type="button" data-mechanism-import="dtn" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import DTN Excel</button>
+    <button type="button" data-mechanism-import="duty" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</button>
+    <button type="button" data-mechanism-import="leave" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import leave Excel</button>
     <?php endif ?>
     <?php if ($canReviewFunds): ?>
-    <button type="button" data-mechanism-import="fund" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import fund records</button>
+    <button type="button" data-mechanism-import="fund" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import fund Excel</button>
     <?php endif ?>
   </div>
   <?php endif ?>
@@ -85,7 +88,7 @@ $canReviewFunds = daluyan_can_review_fund_requests($user);
 <section class="grid gap-5 xl:grid-cols-[1.4fr_.8fr]">
   <article class="panel overflow-hidden">
     <div class="panel-head flex items-center justify-between gap-3">
-      <div><h2 class="text-sm font-semibold">Activity trend</h2><p class="mt-1 text-[11px] text-slate-500">Records logged per day across attendance, DTN, and leave.</p></div>
+      <div><h2 class="text-sm font-semibold">Activity Trend</h2><p class="mt-1 text-[11px] text-slate-500">Records logged per day across attendance, DTN, and leave.</p></div>
       <span id="trend-period" class="rounded-full bg-brandCyan/10 px-3 py-1 text-[10px] text-brandCyan">Last 7 days</span>
     </div>
     <div id="activity-trend" class="px-5 pb-4 pt-5">
@@ -95,7 +98,7 @@ $canReviewFunds = daluyan_can_review_fund_requests($user);
 
   <article class="panel overflow-hidden">
     <div class="panel-head flex items-center justify-between gap-3">
-      <div><h2 class="text-sm font-semibold">Upcoming events</h2><p class="mt-1 text-[11px] text-slate-500">Next schedules you can manage.</p></div>
+      <div><h2 class="text-sm font-semibold">Upcoming Events</h2><p class="mt-1 text-[11px] text-slate-500">Next schedules you can manage.</p></div>
       <a class="text-xs font-semibold text-brandCyan hover:text-white" href="<?= base_url('executive/events') ?>">Manage <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i></a>
     </div>
     <div id="upcoming-events" class="divide-y divide-white/5">
@@ -107,7 +110,7 @@ $canReviewFunds = daluyan_can_review_fund_requests($user);
 <section class="grid gap-5 xl:grid-cols-[1.4fr_.8fr]">
   <article class="panel overflow-hidden">
     <div class="panel-head flex items-center justify-between gap-3">
-      <div><h2 class="text-sm font-semibold">Committee participation</h2><p class="mt-1 text-[11px] text-slate-500">Records logged per committee in the selected period.</p></div>
+      <div><h2 class="text-sm font-semibold">Committee Participation</h2><p class="mt-1 text-[11px] text-slate-500">Records logged per committee in the selected period.</p></div>
       <span id="committee-period" class="rounded-full bg-brandCyan/10 px-3 py-1 text-[10px] text-brandCyan">Last 7 days</span>
     </div>
     <div id="committee-summary" class="divide-y divide-white/5">
@@ -116,10 +119,10 @@ $canReviewFunds = daluyan_can_review_fund_requests($user);
   </article>
 
   <article class="panel overflow-hidden">
-    <div class="panel-head"><h2 class="text-sm font-semibold">Review queue</h2><p class="mt-1 text-[11px] text-slate-500">Items requiring administrator attention.</p></div>
+    <div class="panel-head"><h2 class="text-sm font-semibold">Review Queue</h2><p class="mt-1 text-[11px] text-slate-500">Items requiring administrator attention.</p></div>
     <div class="space-y-2 p-4">
       <a href="<?= base_url('executive/dtn') ?>" class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 transition hover:border-brandCyan/25 hover:bg-white/[.05]">
-        <span class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-brandCyan/10 text-brandCyan"><i class="fa-solid fa-hashtag" aria-hidden="true"></i></span><span><strong class="block text-xs font-medium">DTN requests</strong><span class="text-[10px] text-slate-500">Pending document requests</span></span></span>
+        <span class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-brandCyan/10 text-brandCyan"><i class="fa-solid fa-hashtag" aria-hidden="true"></i></span><span><strong class="block text-xs font-medium">Document Tracking Number Requests</strong><span class="text-[10px] text-slate-500">Pending document requests</span></span></span>
         <span id="review-dtn-count" class="dashboard-sidebar-count">--</span>
       </a>
       <a href="<?= base_url('executive/attendance') ?>" class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 transition hover:border-brandOrange/25 hover:bg-white/[.05]">
@@ -127,17 +130,17 @@ $canReviewFunds = daluyan_can_review_fund_requests($user);
         <span id="review-approval-count" class="dashboard-sidebar-count is-pending">--</span>
       </a>
       <a href="<?= base_url('executive/leave') ?>" class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 transition hover:border-brandAmber/25 hover:bg-white/[.05]">
-        <span class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-brandAmber/10 text-brandAmber"><i class="fa-solid fa-file-signature" aria-hidden="true"></i></span><span><strong class="block text-xs font-medium">Leave requests</strong><span class="text-[10px] text-slate-500">Pending leave review queue</span></span></span>
+        <span class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-brandAmber/10 text-brandAmber"><i class="fa-solid fa-file-signature" aria-hidden="true"></i></span><span><strong class="block text-xs font-medium">Leave Requests</strong><span class="text-[10px] text-slate-500">Pending leave review queue</span></span></span>
         <span id="review-leave-count" class="dashboard-sidebar-count is-pending">--</span>
       </a>
       <?php if ($canReviewFunds): ?>
       <a href="<?= base_url('executive/fund-requests') ?>" class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 transition hover:border-brandOrange/25 hover:bg-white/[.05]">
-        <span class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-brandOrange/10 text-brandOrange"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i></span><span><strong class="block text-xs font-medium">Fund requests</strong><span class="text-[10px] text-slate-500">CommFIMA review queue</span></span></span>
+        <span class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-brandOrange/10 text-brandOrange"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i></span><span><strong class="block text-xs font-medium">Fund Requests</strong><span class="text-[10px] text-slate-500">CommFIMA review queue</span></span></span>
         <span id="review-fund-request-count" class="dashboard-sidebar-count is-pending">--</span>
       </a>
       <?php endif; ?>
       <a href="<?= base_url('executive/records') ?>" class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 transition hover:border-brandAmber/25 hover:bg-white/[.05]">
-        <span class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-brandAmber/10 text-brandAmber"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span><span><strong class="block text-xs font-medium">Recent records</strong><span class="text-[10px] text-slate-500">Attendance, DTN, and leave activity</span></span></span>
+        <span class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-brandAmber/10 text-brandAmber"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span><span><strong class="block text-xs font-medium">Recent Records</strong><span class="text-[10px] text-slate-500">Attendance, DTN, and leave activity</span></span></span>
         <i class="fa-solid fa-arrow-right text-[10px] text-slate-500" aria-hidden="true"></i>
       </a>
       <a href="<?= base_url('executive/archive') ?>" class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 transition hover:border-brandCyan/25 hover:bg-white/[.05]">
@@ -150,7 +153,7 @@ $canReviewFunds = daluyan_can_review_fund_requests($user);
 
 <section class="panel overflow-hidden">
   <div class="panel-head flex items-center justify-between gap-3">
-    <div><h2 class="text-sm font-semibold">Latest activity</h2><p class="mt-1 text-[11px] text-slate-500">A short preview across council records.</p></div>
+    <div><h2 class="text-sm font-semibold">Latest Activity</h2><p class="mt-1 text-[11px] text-slate-500">A short preview across council records.</p></div>
     <a class="text-xs font-semibold text-brandCyan hover:text-white" href="<?= base_url('executive/records') ?>">View all records <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i></a>
   </div>
   <div class="table-shell">

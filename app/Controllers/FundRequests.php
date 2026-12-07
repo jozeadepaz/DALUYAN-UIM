@@ -82,9 +82,26 @@ class FundRequests extends BaseController
                 || $resolution->getSize() > 100 * 1024 * 1024 || $resolution->getMimeType() !== 'application/pdf') {
                 return redirect()->back()->withInput()->with('error', 'Upload a valid resolution PDF up to 100 MB.');
             }
-            if ($signature === null || !$signature->isValid() || $signature->getSize() === false
-                || $signature->getSize() > 10 * 1024 * 1024
-                || !in_array($signature->getMimeType(), ['image/png', 'image/jpeg', 'image/webp'], true)) {
+
+            // The profile page keeps one signature per account; when the form
+            // leaves the file input empty the saved image is attached instead.
+            $signatureMime = null;
+            $savedSignature = null;
+            $signatureUploaded = $signature !== null && $signature->isValid()
+                && $signature->getSize() !== false && $signature->getSize() > 0;
+            if ($signatureUploaded) {
+                $signatureMime = (string) $signature->getMimeType();
+                if ($signature->getSize() > 10 * 1024 * 1024
+                    || !in_array($signatureMime, ['image/png', 'image/jpeg', 'image/webp'], true)) {
+                    return redirect()->back()->withInput()->with('error', 'Upload a valid PNG, JPG, or WEBP e-signature up to 10 MB.');
+                }
+            } elseif (!empty($post['use_saved_signature'])) {
+                $savedSignature = daluyan_user_signature((int) $user['id']);
+                if ($savedSignature === null) {
+                    return redirect()->back()->withInput()->with('error', 'Your saved e-signature is no longer available. Upload an image or save a new one in My profile.');
+                }
+                $signatureMime = (string) $savedSignature['mime'];
+            } else {
                 return redirect()->back()->withInput()->with('error', 'Upload a valid PNG, JPG, or WEBP e-signature up to 10 MB.');
             }
 
@@ -93,10 +110,20 @@ class FundRequests extends BaseController
                 throw new RuntimeException('Fund request storage is unavailable.');
             }
             $resolutionName = $resolution->getRandomName();
-            $signatureName = $signature->getRandomName();
             $resolution->move($directory, $resolutionName);
             $storedFiles[] = $directory . $resolutionName;
-            $signature->move($directory, $signatureName);
+            if ($signatureUploaded) {
+                $signatureName = $signature->getRandomName();
+                $signature->move($directory, $signatureName);
+            } else {
+                // Each request keeps its own snapshot, so replacing the saved
+                // signature later never rewrites a filed request.
+                $extension = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'][$signatureMime] ?? 'png';
+                $signatureName = bin2hex(random_bytes(16)) . '.' . $extension;
+                if (!copy((string) $savedSignature['path'], $directory . $signatureName)) {
+                    throw new RuntimeException('The saved e-signature could not be attached.');
+                }
+            }
             $storedFiles[] = $directory . $signatureName;
 
             $code = '';
@@ -136,6 +163,27 @@ class FundRequests extends BaseController
             $sent = is_array($row) && $this->notify($row, 'confirmation');
             $db->prepare('UPDATE fund_requests SET confirmation_email_status = :status, confirmation_sent_at = :sent_at WHERE id = :id')
                 ->execute(['status' => $sent ? 'sent' : 'failed', 'sent_at' => $sent ? date('Y-m-d H:i:s') : null, 'id' => $id]);
+
+            // The officer may keep the image they just uploaded for future
+            // requests. This runs on its own so a storage problem cannot roll
+            // back a request that is already filed.
+            if ($signatureUploaded && !empty($post['remember_signature'])) {
+                try {
+                    $extension = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'][$signatureMime] ?? 'png';
+                    $profileName = 'user-' . (int) $user['id'] . '-' . bin2hex(random_bytes(8)) . '.' . $extension;
+                    if (copy($directory . $signatureName, daluyan_signature_directory() . $profileName)) {
+                        $replaced = daluyan_update_user_signature((int) $user['id'], $profileName, $signatureMime);
+                        if (is_string($replaced) && $replaced !== '') {
+                            $previous = daluyan_signature_path($replaced);
+                            if (is_file($previous)) {
+                                @unlink($previous);
+                            }
+                        }
+                    }
+                } catch (\Throwable $error) {
+                    log_message('error', 'Saved e-signature update failed: {message}', ['message' => $error->getMessage()]);
+                }
+            }
 
             return redirect()->to('/fund-requests/confirmation/' . rawurlencode($code));
         } catch (\Throwable $error) {
@@ -184,7 +232,7 @@ class FundRequests extends BaseController
         return view('executive/fund_requests', [
             'user' => $user, 'requests' => $requests,
             'counts' => $counts, 'totalAmount' => $totalAmount,
-            'activePage' => 'fund-requests', 'title' => 'Fund requests', 'headerTitle' => 'Fund request review',
+            'activePage' => 'fund-requests', 'title' => 'Fund Requests', 'headerTitle' => 'Fund Request Review',
             'csrfToken' => htmlspecialchars((string) ($_SESSION['csrf'] ?? ''), ENT_QUOTES, 'UTF-8'),
         ]);
     }

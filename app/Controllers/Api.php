@@ -107,8 +107,9 @@ class Api extends BaseController
         if ($user === null) {
             return $this->jsonError('Authentication required.', 401);
         }
-        // Mirrors ExecutiveFilter: the dashboard is served to advisers and to both
-        // executive roles. Data is still narrowed by daluyan_workspace_scope().
+        // Mirrors ExecutiveFilter: the dashboard is served to the oversight roles
+        // and to the executives who hold an approval seat. Data is still narrowed
+        // by daluyan_workspace_scope().
         if (!daluyan_is_executive_workspace_user($user)) {
             return $this->jsonError('You do not have permission to perform this action.', 403);
         }
@@ -193,9 +194,10 @@ class Api extends BaseController
         if ($user === null) {
             return $this->jsonError('Authentication required.', 401);
         }
-        // The activation tab lives in the executive workspace; the roster is
-        // readable there even for accounts that may not flip the switch.
-        if (!daluyan_is_executive_workspace_user($user)) {
+        // The activation roster belongs to the oversight screen, so it is read
+        // by the same accounts that may flip the switches, not by every
+        // executive workspace account.
+        if (!daluyan_can_manage_accounts($user)) {
             return $this->jsonError('You do not have permission to perform this action.', 403);
         }
         return $this->json([
@@ -316,9 +318,21 @@ class Api extends BaseController
         if (!$this->verifyCsrf()) {
             return $this->jsonError('Invalid CSRF token.', 403);
         }
-        $body = $this->readJsonBody();
-        if ($body instanceof ResponseInterface) {
-            return $body;
+        // The release form may carry the document being released, so the action
+        // accepts a multipart submission as well as the JSON payload the review
+        // buttons posted before file attachments existed.
+        $isMultipart = str_contains(strtolower($this->request->getHeaderLine('Content-Type')), 'multipart/form-data');
+        if ($isMultipart) {
+            $body = [
+                'id' => $this->request->getPost('id'),
+                'decision' => $this->request->getPost('decision'),
+                'remarks' => $this->request->getPost('remarks'),
+            ];
+        } else {
+            $body = $this->readJsonBody();
+            if ($body instanceof ResponseInterface) {
+                return $body;
+            }
         }
 
         $reviewer = daluyan_current_user();
@@ -335,17 +349,89 @@ class Api extends BaseController
         if (!is_int($requestId) || $requestId < 1 || !in_array($decision, ['release', 'reject'], true) || strlen($remarks) > 4000) {
             return $this->jsonError('DTN request review details are invalid.', 422);
         }
+
+        // Only a release carries documents: a rejection has nothing to hand
+        // back to the requestor, so any attached file is ignored there.
+        $approvals = [];
+        $approvalPaths = [];
+        if ($isMultipart && $decision === 'release') {
+            // The form posts approval[] so several documents can ride one
+            // release; a single approval field is still accepted.
+            $uploads = $this->request->getFileMultiple('approval');
+            if ($uploads === null) {
+                $single  = $this->request->getFile('approval');
+                $uploads = $single === null ? [] : [$single];
+            }
+            $uploads = array_values(array_filter(
+                $uploads,
+                static fn ($file): bool => $file !== null && (int) $file->getSize() > 0
+            ));
+            if (count($uploads) > 5) {
+                return $this->jsonError('Attach up to 5 approval documents.', 422);
+            }
+            $extensions = daluyan_dtn_approval_types();
+            // Validate every file before anything is written: the whole request
+            // also has to stay under post_max_size.
+            $accepted  = [];
+            $totalSize = 0;
+            foreach ($uploads as $upload) {
+                $size = (int) $upload->getSize();
+                $mime = strtolower((string) $upload->getMimeType());
+                if (!$upload->isValid() || $size > 10 * 1024 * 1024 || !isset($extensions[$mime])) {
+                    return $this->jsonError('Attach each approval document as a PDF, PNG, or JPG up to 10 MB.', 422);
+                }
+                $totalSize += $size;
+                $accepted[] = ['upload' => $upload, 'mime' => $mime, 'size' => $size];
+            }
+            if ($totalSize > 35 * 1024 * 1024) {
+                return $this->jsonError('Keep the approval documents under 35 MB in total.', 422);
+            }
+            try {
+                $directory = daluyan_dtn_approval_directory();
+                foreach ($accepted as $entry) {
+                    $originalName = mb_substr(trim((string) $entry['upload']->getClientName()), 0, 200);
+                    $fileName = 'dtn-' . $requestId . '-' . bin2hex(random_bytes(8)) . '.' . $extensions[$entry['mime']];
+                    $entry['upload']->move($directory, $fileName);
+                    $approvalPaths[] = $directory . $fileName;
+                    $approvals[] = [
+                        'file' => $fileName,
+                        'name' => $originalName !== '' ? $originalName : $fileName,
+                        'mime' => $entry['mime'],
+                        'size' => $entry['size']
+                    ];
+                }
+            } catch (\Throwable $error) {
+                $this->discardDtnApprovals($approvalPaths);
+                log_message('error', 'DTN approval documents could not be stored: {message}', ['message' => $error->getMessage()]);
+                return $this->jsonError('The approval documents could not be stored.', 500);
+            }
+        }
+
         try {
-            $result                    = daluyan_review_dtn_request($reviewer, $requestId, $decision, $remarks);
+            $result                    = daluyan_review_dtn_request($reviewer, $requestId, $decision, $remarks, $approvals);
             $result['notificationSent'] = daluyan_send_dtn_notification(
                 $requestId,
                 $decision === 'release' ? 'release' : 'rejection'
             );
         } catch (\DomainException $error) {
+            $this->discardDtnApprovals($approvalPaths);
             return $this->jsonError($error->getMessage(), 422);
         }
 
         return $this->json(['request' => $result]);
+    }
+
+    /**
+     * Removes the files staged for a release that turned out to be invalid, so
+     * a rejected upload never leaves orphans in the approval folder.
+     */
+    private function discardDtnApprovals(array $paths): void
+    {
+        foreach ($paths as $path) {
+            if (is_string($path) && is_file($path)) {
+                @unlink($path);
+            }
+        }
     }
 
     public function dtnNotify(): ResponseInterface
@@ -418,6 +504,86 @@ class Api extends BaseController
         return $this->json(['account' => $account]);
     }
 
+    public function accountCreate(): ResponseInterface
+    {
+        if (!$this->verifyCsrf()) {
+            return $this->jsonError('Invalid CSRF token.', 403);
+        }
+        $body = $this->readJsonBody();
+        if ($body instanceof ResponseInterface) {
+            return $body;
+        }
+
+        $actor = daluyan_current_user();
+        if ($actor === null) {
+            return $this->jsonError('Authentication required.', 401);
+        }
+        if (!daluyan_can_manage_accounts($actor)) {
+            return $this->jsonError('Only the adviser and the higher executives may add accounts.', 403);
+        }
+        try {
+            $account = daluyan_create_account($actor, $body);
+        } catch (\DomainException $error) {
+            return $this->jsonError($error->getMessage(), 422);
+        }
+
+        return $this->json(['account' => $account]);
+    }
+
+    public function accountRemove(): ResponseInterface
+    {
+        if (!$this->verifyCsrf()) {
+            return $this->jsonError('Invalid CSRF token.', 403);
+        }
+        $body = $this->readJsonBody();
+        if ($body instanceof ResponseInterface) {
+            return $body;
+        }
+
+        $actor = daluyan_current_user();
+        if ($actor === null) {
+            return $this->jsonError('Authentication required.', 401);
+        }
+        if (!daluyan_can_manage_accounts($actor)) {
+            return $this->jsonError('Only the adviser and the higher executives may remove accounts.', 403);
+        }
+
+        $accountId = filter_var($body['id'] ?? null, FILTER_VALIDATE_INT);
+        if (!is_int($accountId) || $accountId < 1) {
+            return $this->jsonError('Select a council account to remove.', 422);
+        }
+        try {
+            $account = daluyan_remove_account($actor, $accountId);
+        } catch (\DomainException $error) {
+            return $this->jsonError($error->getMessage(), 422);
+        }
+
+        return $this->json(['account' => $account]);
+    }
+
+    public function accountActivateAll(): ResponseInterface
+    {
+        if (!$this->verifyCsrf()) {
+            return $this->jsonError('Invalid CSRF token.', 403);
+        }
+        $body = $this->readJsonBody();
+        if ($body instanceof ResponseInterface) {
+            return $body;
+        }
+
+        $actor = daluyan_current_user();
+        if ($actor === null) {
+            return $this->jsonError('Authentication required.', 401);
+        }
+        try {
+            $result = daluyan_activate_all_accounts($actor);
+        } catch (\DomainException $error) {
+            return $this->jsonError($error->getMessage(), 403);
+        }
+
+        return $this->json($result);
+    }
+
     public function eventSave(): ResponseInterface
     {
         if (!$this->verifyCsrf()) {
@@ -456,8 +622,16 @@ class Api extends BaseController
             return $venue;
         }
 
+        // The schedule window is optional: an empty or missing value keeps the
+        // event as an all-day schedule, which is what older events are.
+        $startTime = $body['startTime'] ?? null;
+        $endTime = $body['endTime'] ?? null;
+        if (($startTime !== null && !is_string($startTime)) || ($endTime !== null && !is_string($endTime))) {
+            return $this->jsonError('Event times are invalid.', 422);
+        }
+
         try {
-            $event = daluyan_save_duty_event($user, $eventId, $eventName, $eventDate, $venue);
+            $event = daluyan_save_duty_event($user, $eventId, $eventName, $eventDate, $venue, $startTime, $endTime);
         } catch (\DomainException $error) {
             return $this->jsonError($error->getMessage(), 422);
         }
@@ -492,28 +666,44 @@ class Api extends BaseController
             if ($requestorName instanceof ResponseInterface) {
                 return $requestorName;
             }
-            $classification = $this->requiredString($body, 'classification', 40);
-            if ($classification instanceof ResponseInterface) {
-                return $classification;
-            }
-            $position = $classification === 'College Governors'
-                ? ''
-                : $this->requiredString($body, 'position', 100);
-            if ($position instanceof ResponseInterface) {
-                return $position;
+            // The form posts the seat alone: the register derives the
+            // classification and the name layout here instead of trusting the
+            // browser, and a governor files with no seat name.
+            $position = is_string($body['position'] ?? null) ? trim($body['position']) : '';
+            try {
+                $classification = daluyan_dtn_position_classification($position);
+            } catch (\DomainException $error) {
+                return $this->jsonError($error->getMessage(), 422);
             }
         } else {
             $identity = daluyan_dtn_account_identity($user);
-            $requestorName  = (string) $user['name'];
+            $requestorName  = daluyan_register_name((string) $user['name']);
             $classification = $identity['classification'];
             $position       = $identity['position'];
             if ($classification === '') {
                 return $this->jsonError('Your officer record has no DTN classification yet. Contact the Secretariat.', 422);
             }
         }
-        $documentType = $this->requiredString($body, 'documentType', 100);
-        if ($documentType instanceof ResponseInterface) {
-            return $documentType;
+        // One tracking number may cover several documents. The form posts the
+        // checked types as documentTypes[], while the older single documentType
+        // field is still honoured so a saved payload keeps working.
+        $documentTypes = $body['documentTypes'] ?? null;
+        if ($documentTypes === null) {
+            $single = $body['documentType'] ?? null;
+            $documentTypes = is_string($single) ? [$single] : [];
+        }
+        if (!is_array($documentTypes) || $documentTypes === []) {
+            return $this->jsonError('Select at least one document type.', 422);
+        }
+        $selectedTypes = [];
+        foreach ($documentTypes as $documentType) {
+            if (!is_string($documentType) || !in_array(trim($documentType), daluyan_dtn_document_types(), true)) {
+                return $this->jsonError('The document type is invalid.', 422);
+            }
+            $documentType = trim($documentType);
+            if (!in_array($documentType, $selectedTypes, true)) {
+                $selectedTypes[] = $documentType;
+            }
         }
         $projectTitle = $this->requiredString($body, 'projectTitle', 200);
         if ($projectTitle instanceof ResponseInterface) {
@@ -529,20 +719,19 @@ class Api extends BaseController
         }
 
         if ($mayFileForOthers) {
-            $nameParts = array_map('trim', explode(',', $requestorName));
-            if (count($nameParts) !== 3 || in_array('', $nameParts, true)) {
-                return $this->jsonError('Enter the requestor name as Last Name, First Name, Middle Name.', 422);
-            }
+            // The register owns the name layout: whatever order the Secretariat
+            // types is converted to "Surname, Given Names" by
+            // daluyan_register_name() before the row is written.
+            $requestorName = daluyan_register_name($requestorName);
         }
 
         if (!filter_var((string) $user['email'], FILTER_VALIDATE_EMAIL)
-            || !str_ends_with(strtolower((string) $user['email']), '@g.batstate-u.edu.ph')
-            || !in_array($documentType, daluyan_dtn_document_types(), true)) {
-            return $this->jsonError('The signed-in email or document type is invalid.', 422);
+            || !str_ends_with(strtolower((string) $user['email']), '@g.batstate-u.edu.ph')) {
+            return $this->jsonError('The signed-in email is invalid.', 422);
         }
 
         try {
-            $result                      = daluyan_create_dtn_request($user, compact('requestorName', 'classification', 'position', 'documentType', 'projectTitle', 'purpose'));
+            $result                      = daluyan_create_dtn_request($user, compact('requestorName', 'classification', 'position', 'projectTitle', 'purpose') + ['documentTypes' => $selectedTypes]);
             $result['confirmationSent']  = daluyan_send_dtn_notification($result['id'], 'confirmation');
         } catch (\DomainException $error) {
             return $this->jsonError($error->getMessage(), 422);
@@ -627,6 +816,74 @@ class Api extends BaseController
         }
 
         return $this->json(['request' => $result], 201);
+    }
+
+    public function attendanceClock(): ResponseInterface
+    {
+        try {
+            $user = daluyan_require_permission('attendance.submit_self');
+        } catch (\Throwable) {
+            return $this->jsonError('Authentication required.', 401);
+        }
+
+        try {
+            $state = daluyan_attendance_clock_state($user);
+        } catch (\DomainException $error) {
+            return $this->jsonError($error->getMessage(), 422);
+        }
+
+        return $this->json(['state' => $state]);
+    }
+
+    public function dutyPunch(): ResponseInterface
+    {
+        if (!$this->verifyCsrf()) {
+            return $this->jsonError('Invalid CSRF token.', 403);
+        }
+        $body = $this->readJsonBody();
+        if ($body instanceof ResponseInterface) {
+            return $body;
+        }
+
+        try {
+            $user = daluyan_require_permission('attendance.submit_self');
+        } catch (\Throwable) {
+            return $this->jsonError('Authentication required.', 401);
+        }
+
+        $action = $this->requiredString($body, 'action', 20);
+        if ($action instanceof ResponseInterface) {
+            return $action;
+        }
+
+        // The clock decides which events are running, so the selection only has
+        // to be a list of positive identifiers; membership is re-checked in the
+        // helper against the live event window.
+        $eventIds = [];
+        if (array_key_exists('eventIds', $body)) {
+            if (!is_array($body['eventIds'])) {
+                return $this->jsonError('Event selection is invalid.', 422);
+            }
+            foreach ($body['eventIds'] as $candidateId) {
+                $validatedId = filter_var($candidateId, FILTER_VALIDATE_INT);
+                if (!is_int($validatedId) || $validatedId < 1) {
+                    return $this->jsonError('Event selection is invalid.', 422);
+                }
+                $eventIds[] = $validatedId;
+            }
+        }
+
+        try {
+            $result = daluyan_punch_attendance($user, $action, $eventIds);
+        } catch (\DomainException $error) {
+            return $this->jsonError($error->getMessage(), 422);
+        }
+
+        return $this->json([
+            'message' => $result['message'],
+            'request' => $result['request'],
+            'state' => $result['state']
+        ], 201);
     }
 
     public function leave(): ResponseInterface

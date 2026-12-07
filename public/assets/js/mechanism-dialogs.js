@@ -32,7 +32,6 @@
   );
 
   let currentUser = null;
-  let directoryMembers = [];
   let sessionPromise = null;
 
   function showToast(message, duration = 3600) {
@@ -59,15 +58,6 @@
     return sessionPromise;
   }
 
-  async function ensureDirectory() {
-    if (directoryMembers.length) return;
-    const directory = await window.execDashboardRequest('directory');
-    const ownEmail = String(currentUser?.email ?? '').toLowerCase();
-    directoryMembers = (directory.officers || []).filter(person =>
-      currentUser?.role !== 'officer' || String(person.email ?? '').toLowerCase() === ownEmail
-    );
-  }
-
   const committeeChoices = Array.isArray(window.DALUYAN_COMMITTEES) && window.DALUYAN_COMMITTEES.length
     ? window.DALUYAN_COMMITTEES
     : [];
@@ -85,11 +75,6 @@
       .join('');
   }
 
-  function mayFileForOthers() {
-    return currentUser?.canFileForOthers === true
-      || (Array.isArray(currentUser?.assignments) && currentUser.assignments.includes('CommAIRS'));
-  }
-
   // ------------------------------------------------------------------
   // Fund request form (server-rendered, moved into the dialog)
   // ------------------------------------------------------------------
@@ -101,7 +86,7 @@
       return;
     }
     modalSubtitle.textContent = 'CommFIMA · Funding';
-    modalTitle.textContent = 'Submit a fund request';
+    modalTitle.textContent = 'Submit A Fund Request';
     // The section is moved, not copied, so the form keeps its values when the
     // dialog is closed and reopened and no element id is duplicated.
     modalBody.replaceChildren(section);
@@ -118,6 +103,151 @@
   // ------------------------------------------------------------------
   // Tool forms
   // ------------------------------------------------------------------
+  // Every seat the DTN register knows belongs to one classification, so the
+  // form only asks for the requestor's position and derives the classification
+  // from it. College Governors hold no seat name, so their single entry submits
+  // an empty position.
+  const dtnPositionGroups = [
+    {
+      classification: 'Executive Officers',
+      positions: [
+        'President', 'VPIA (Vice President for Internal Affairs)', 'VPEA (Vice President for External Affairs)',
+        'Secretary General', 'Deputy Secretary General', 'Finance Officer', 'Deputy Finance Officer',
+        'Auditor', 'Public Relations Officer', 'Business Manager'
+      ]
+    },
+    {
+      classification: 'Executive Committee',
+      positions: [
+        'CommCAP Head', 'CommCAP Co Head', 'CommCAP Member',
+        'CommVIDTO Head', 'CommVIDTO Co-head', 'CommVIDTO Member',
+        'CommCREL Head', 'CommCREL Member',
+        'CommAACE Head', 'CommAACE Co-Head', 'CommAACE Member',
+        'CommPROL Head', 'CommPROL Member',
+        'CommFIMA Head', 'CommFIMA Co Head', 'CommFIMA Member',
+        'CommAIRS Head', 'CommAIRS Member',
+        'CommSSG Head', 'CommSSG Member',
+        'CommDRRM Head', 'CommDRRM Co Head', 'CommDRRM Member',
+        'CommSDG Head', 'CommSDG Co Head', 'CommSDG Member'
+      ]
+    },
+    {
+      classification: 'College Governors',
+      positions: [{ value: '__governor', label: 'College Governor (no position)' }]
+    }
+  ];
+
+  // The seat the signed-in officer holds, spelled the way the DTN list spells
+  // it, so the requestor block can open on their own record instead of blank.
+  function dtnSeatValue(position) {
+    const wanted = String(position ?? '').trim().toLocaleLowerCase();
+    if (!wanted) return '';
+    for (const group of dtnPositionGroups) {
+      for (const seat of group.positions) {
+        const value = typeof seat === 'string' ? seat : seat.value;
+        if (value !== '__governor' && value.trim().toLocaleLowerCase() === wanted) return value;
+      }
+    }
+    return '';
+  }
+
+  function dtnPositionOptionsHtml(selected) {
+    return dtnPositionGroups.map(group => `<optgroup label="${escapeHtml(group.classification)}">${group.positions
+      .map(seat => {
+        const value = typeof seat === 'string' ? seat : seat.value;
+        const label = typeof seat === 'string' ? seat : seat.label;
+        return `<option value="${escapeHtml(value)}" data-dtn-classification="${escapeHtml(group.classification)}"${value === selected ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+      })
+      .join('')}</optgroup>`).join('');
+  }
+
+  // ------------------------------------------------------------------
+  // Duty punch — Time in and Time out
+  // ------------------------------------------------------------------
+  // A punch is one click. Time in reads the events running right now: with a
+  // single event (or none, which logs normal duty) the click records straight
+  // away, while simultaneous events need the officer to tick the ones they are
+  // on. Time out never asks for an event, because the closing punch reuses the
+  // shift that is already open.
+  function dutyWindowText(event) {
+    if (!event.startTime) return 'All day';
+    return event.endTime ? `${event.startTime}\u2013${event.endTime}` : event.startTime;
+  }
+
+  function dutySummaryText(state) {
+    if (state.openShift) return `Timed in \u00b7 ${state.openShift.event} at ${state.openShift.venue}`;
+    if (state.pendingCheckIn) return `Your time in for ${state.pendingCheckIn} is waiting for approval.`;
+    if (state.pendingCheckOut) return `Your time out for ${state.pendingCheckOut} is waiting for approval.`;
+    if (state.activeEvents.length === 0) return 'You are not timed in. No event is running, so a punch is logged as normal duty.';
+    return `You are not timed in. ${state.activeEvents.length === 1 ? 'One event is' : state.activeEvents.length + ' events are'} running now.`;
+  }
+
+  async function submitDutyPunch(action, eventIds) {
+    try {
+      const result = await window.execDashboardRequest('duty-punch', {
+        method: 'POST',
+        body: JSON.stringify({ action, eventIds })
+      });
+      showToast(result.message || (action === 'check_in' ? 'Time in recorded.' : 'Time out recorded.'), 5200);
+      closeTool();
+    } catch (error) {
+      showToast(error.message || 'The punch could not be recorded.');
+    }
+  }
+
+  async function dutyPunch(action) {
+    let state;
+    try {
+      state = (await window.execDashboardRequest('attendance-clock')).state;
+    } catch (error) {
+      showToast(error.message || 'The duty clock is unavailable.');
+      return;
+    }
+
+    if (action === 'check_in') {
+      if (state.pendingCheckIn) {
+        showToast('Your time in is already waiting for approval.');
+        return;
+      }
+      if (state.openShift) {
+        showToast('You are already timed in. Time out first.');
+        return;
+      }
+      if (state.activeEvents.length > 1) {
+        openDutyEventChoice(state.activeEvents);
+        return;
+      }
+      await submitDutyPunch('check_in', state.activeEvents.map(event => event.id));
+      return;
+    }
+
+    // A time out is only meaningful for a shift that was timed in.
+    if (state.pendingCheckOut) {
+      showToast('Your time out is already waiting for approval.');
+      return;
+    }
+    if (!state.openShift) {
+      showToast(state.pendingCheckIn
+        ? 'Your time in is still waiting for approval, so there is no shift to close yet.'
+        : 'You have not timed in yet. Time in first.', 5200);
+      return;
+    }
+    await submitDutyPunch('check_out', []);
+  }
+
+  function openDutyEventChoice(activeEvents) {
+    modalSubtitle.textContent = 'Council Operations Protocol';
+    modalTitle.textContent = 'Which Events Are You On Duty For?';
+    modalBody.innerHTML = `<form data-duty-choice class="dlg-form">
+      <p class="dlg-copy">Several events are running at the same time. Tick every event you are on duty for, then record your time in.</p>
+      <div class="dlg-check-grid">${activeEvents.map(event => `<label class="dlg-check-option"><input type="checkbox" name="dutyEvent" value="${event.id}"><span><strong>${escapeHtml(event.name)}</strong><span class="dlg-option-meta">${escapeHtml(dutyWindowText(event))} \u00b7 ${escapeHtml(event.venue)}</span></span></label>`).join('')}</div>
+      <p class="dlg-feedback is-error" data-duty-choice-error hidden></p>
+      <div class="dlg-actions"><button type="button" data-mechanism-close class="${secondaryButton}">Cancel</button><button type="submit" class="${primaryButton}">Record Time In</button></div>
+    </form>`;
+    openDialog();
+    modalBody.querySelector('input[name="dutyEvent"]')?.focus();
+  }
+
   async function openTool(type) {
     if (type === 'fund') {
       openFundForm();
@@ -125,59 +255,42 @@
     }
     try {
       await ensureSession();
-      if (type === 'duty' && mayFileForOthers()) await ensureDirectory();
     } catch (error) {
       showToast(error.message || 'The service is unavailable.');
       return;
     }
 
-    // Two different gates: the DTN form only offers the manual requestor fields
-    // to accounts with a submit_any/committee permission, while the duty form
-    // also accepts the CommAIRS assignment as the right to log for a peer.
+    // The DTN form only offers the manual requestor fields to accounts with a
+    // submit_any/committee permission; a self-filing account sees its own record.
     const selfOnlyDtn = currentUser?.canFileForOthers !== true;
-    const canLogForOthers = mayFileForOthers();
+    // The requestor block opens on the signed-in officer's own record, so an
+    // account that may file for others only edits it when filing for a peer.
+    const ownDtnSeat = dtnSeatValue(currentUser?.dtnPosition)
+      || (currentUser?.dtnClassification === 'College Governors' ? '__governor' : '');
     const committees = ownCommittees();
-    const lockedCommitteeField = `<input class="${fieldClass}" value="${escapeHtml(committees[0]?.name ?? '')}" readonly><input type="hidden" name="committee" value="${escapeHtml(committees[0]?.key ?? '')}"><p class="dlg-note">From your signed-in account.</p>`;
-    const ownCommitteeSelect = `<select class="${fieldClass}" name="committee">${committeeOptionsHtml(committees)}</select><p class="dlg-note">Only the committees assigned to your account.</p>`;
+    const lockedCommitteeField = `<input class="${fieldClass}" value="${escapeHtml(committees[0]?.name ?? '')}" readonly><input type="hidden" name="committee" value="${escapeHtml(committees[0]?.key ?? '')}">`;
+    const ownCommitteeSelect = `<select class="${fieldClass}" name="committee">${committeeOptionsHtml(committees)}</select>`;
     // Advisers hold no committee seat of their own but still file on behalf of
     // the council, so they pick from the full list instead of a locked field.
     const anyCommitteeSelect = `<select class="${fieldClass}" name="committee">${committeeOptionsHtml(committeeChoices)}</select><p class="dlg-note">Your account has no committee seat, so choose the committee the leave belongs to.</p>`;
     const committeeField = committees.length === 0
       ? anyCommitteeSelect
       : committees.length === 1 ? lockedCommitteeField : ownCommitteeSelect;
+    // A self-filing account sees its own identity as plain text; an account
+    // that files for others picks the seat, and the API derives the
+    // classification from it, so neither value travels as a form field.
     const requestorFields = selfOnlyDtn
       ? `<div class="dlg-row">
-          <div><label class="${labelClass}">Classification</label><input class="${fieldClass}" name="classification" value="${escapeHtml(currentUser?.dtnClassification ?? '')}" readonly></div>
-          <div><label class="${labelClass}">Position</label><input class="${fieldClass}" name="position" value="${escapeHtml(currentUser?.dtnPosition ?? '')}" readonly></div>
-        </div>
-        <p class="dlg-note">Classification and position are taken from your officer record.</p>`
-      : `<div><label class="${labelClass}">Classification</label><select class="${fieldClass}" name="classification" required>
-          <option value="">Select a classification</option><option>Executive Officers</option><option>College Governors</option><option>Executive Committee</option>
-        </select></div>
-        <div data-dtn-position-group="Executive Officers" hidden><label class="${labelClass}">Executive officer position</label><select class="${fieldClass}" name="execPosition" disabled>
-          <option value="">Select a position</option>
-          <option>President</option><option>VPIA (Vice President for Internal Affairs)</option><option>VPEA (Vice President for External Affairs)</option>
-          <option>Secretary General</option><option>Deputy Secretary General</option><option>Finance Officer</option><option>Deputy Finance Officer</option>
-          <option>Auditor</option><option>Public Relations Officer</option><option>Business Manager</option>
-        </select></div>
-        <div data-dtn-position-group="Executive Committee" hidden><label class="${labelClass}">Committee position</label><select class="${fieldClass}" name="committeePosition" disabled>
-          <option value="">Select a committee position</option>
-          <option>CommCAP Head</option><option>CommCAP Co Head</option><option>CommCAP Member</option>
-          <option>CommVIDTO Head</option><option>CommVIDTO Co-head</option><option>CommVIDTO Member</option>
-          <option>CommCREL Head</option><option>CommCREL Member</option>
-          <option>CommAACE Head</option><option>CommAACE Co-Head</option><option>CommAACE Member</option>
-          <option>CommPROL Head</option><option>CommPROL Member</option>
-          <option>CommFIMA Head</option><option>CommFIMA Co Head</option><option>CommFIMA Member</option>
-          <option>CommAIRS Head</option><option>CommAIRS Member</option>
-          <option>CommSSG Head</option><option>CommSSG Member</option>
-          <option>CommDRRM Head</option><option>CommDRRM Co Head</option><option>CommDRRM Member</option>
-          <option>CommSDG Head</option><option>CommSDG Co Head</option><option>CommSDG Member</option>
-        </select></div>
-        <p class="dlg-note">College Governors do not have a position dropdown.</p>`;
-    const dutyOfficerField = canLogForOthers
-      ? `<input class="${fieldClass}" name="officerName" type="text" required autocomplete="off" value="${escapeHtml(currentUser?.name ?? '')}" placeholder="Enter officer name"><input type="hidden" name="officerEmail" value="${escapeHtml(currentUser?.email ?? '')}"><p class="dlg-note">Defaults to your account; replace the name to log for another officer.</p>`
-      : `<input class="${fieldClass}" name="officerName" type="text" value="${escapeHtml(currentUser?.name ?? '')}" readonly><input type="hidden" name="officerEmail" value="${escapeHtml(currentUser?.email ?? '')}"><p class="dlg-note">From your signed-in account.</p>`;
-    const dutyPosition = escapeHtml(currentUser?.position ?? '');
+          <div><label class="${labelClass}">Classification</label><input class="${fieldClass}" value="${escapeHtml(currentUser?.dtnClassification ?? '')}" readonly></div>
+          <div><label class="${labelClass}">Position</label><input class="${fieldClass}" value="${escapeHtml(currentUser?.dtnPosition ?? '')}" readonly></div>
+        </div>`
+      : `<div class="dlg-row">
+          <div><label class="${labelClass}">Classification</label><input class="${fieldClass}" value="${escapeHtml(currentUser?.dtnClassification ?? '')}" readonly aria-live="polite" data-dtn-classification></div>
+          <div><label class="${labelClass}">Requestor position</label><select class="${fieldClass}" name="position" required>
+            <option value=""${ownDtnSeat === '' ? ' selected' : ''} disabled>Select a position</option>
+            ${dtnPositionOptionsHtml(ownDtnSeat)}
+          </select></div>
+        </div>`;
 
     const forms = {
       dtn: {
@@ -193,19 +306,17 @@
           <section data-dtn-step="details" class="dlg-form" hidden>
             <p class="dlg-step">Step 2 of 3 · Requestor information</p>
             <div class="dlg-row">
-              <div><label class="${labelClass}">Requestor email</label><input class="${fieldClass}" type="email" readonly value="${escapeHtml(currentUser?.email ?? '')}"><p class="dlg-note">Captured from your signed-in university account.</p></div>
-              <div><label class="${labelClass}">Requestor name</label><input class="${fieldClass}" name="requestorName" required maxlength="200" value="${escapeHtml(currentUser?.name ?? '')}" ${selfOnlyDtn ? 'readonly' : ''} placeholder="Last Name, First Name, Middle Name"><p class="dlg-note">${selfOnlyDtn ? 'From your signed-in account.' : 'Enter the name as Last Name, First Name, Middle Name.'}</p></div>
+              <div><label class="${labelClass}">Requestor email</label><input class="${fieldClass}" type="email" readonly value="${escapeHtml(currentUser?.email ?? '')}"></div>
+              <div><label class="${labelClass}">Requestor name</label>${selfOnlyDtn
+                ? `<input class="${fieldClass}" value="${escapeHtml(currentUser?.registerName ?? '')}" readonly>`
+                : `<input class="${fieldClass}" name="requestorName" required maxlength="200" autocomplete="off" value="${escapeHtml(currentUser?.registerName ?? '')}" placeholder="Full name of the requestor">`}</div>
             </div>
             ${requestorFields}
             <p class="dlg-step dlg-divider">Step 3 of 3 · Document information</p>
-            <div><label class="${labelClass}">Document type</label><select class="${fieldClass}" name="documentType" required>
-              <option value="">Select a document type</option>
-              <option>Executive/Board Resolution</option><option>Joint Resolution</option><option>Memorandum</option>
-              <option>Endorsement Letter</option><option>Request Letter</option><option>Minutes of the Meeting</option>
-              <option>Copy of the Approved Plan of Activity</option><option>Narrative Report</option><option>Evaluation Report</option>
-              <option>In-Campus Conduct of Activity</option><option>Off-Campus Conduct of Activity</option>
-              <option>CHED Memorandum No. 63, Series of 2017 Requirements</option>
-            </select><p data-dtn-type-help class="dlg-help">Choose the closest matching document category.</p></div>
+            <div><span class="${labelClass}">Document types</span>
+              <div class="dlg-check-grid" role="group" aria-label="Document types">
+                ${dtnDocumentTypesHtml()}
+              </div><p data-dtn-type-help class="dlg-help">Select every document this tracking number covers.</p></div>
             <div><label class="${labelClass}">Project / activity title</label><input class="${fieldClass}" name="projectTitle" required maxlength="200" placeholder="Full official project or activity title"></div>
             <div><label class="${labelClass}">Document purpose</label><textarea class="${fieldClass} dlg-textarea" name="purpose" rows="3" required maxlength="2000" placeholder="State the specific purpose or tracking category"></textarea></div>
             <div class="dlg-actions"><button type="button" data-mechanism-close class="${secondaryButton}">Cancel</button><button type="submit" class="${primaryButton}">Submit Request</button></div>
@@ -216,29 +327,27 @@
       duty: {
         subtitle: 'Council Operations Protocol',
         title: 'Event Duty Tracker',
-        content: `<form data-tool="duty" data-locked="${!canLogForOthers}" class="dlg-form">
-          <div class="dlg-row">
-            <div><label class="${labelClass}">Name</label>${dutyOfficerField}</div>
-            <div><label class="${labelClass}">Position</label><input class="${fieldClass}" type="text" readonly aria-live="polite" value="${dutyPosition}" placeholder="Filled from officer database"></div>
+        // The duty mechanism is the punch, not a form: Time in records the
+        // running events and Time out closes the open shift, both in one click.
+        content: `<div class="dlg-form">
+          <p class="dlg-copy" data-duty-summary>Reading your duty clock\u2026</p>
+          <p class="dlg-help">A punch names the events running right now, and it stays pending until an approver accepts it.</p>
+          <div class="dlg-actions">
+            <button type="button" class="${secondaryButton}" data-duty-punch-button="check_out"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Time Out</button>
+            <button type="button" class="${primaryButton}" data-duty-punch-button="check_in"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>Time In</button>
           </div>
-          <div class="dlg-row">
-            <div><label class="${labelClass}">Event / Shift Name</label><input class="${fieldClass}" name="event" required placeholder="Event or shift"></div>
-            <div><label class="${labelClass}">Duty Venue</label><input class="${fieldClass}" name="venue" required placeholder="Venue"></div>
-          </div>
-          <div><label class="${labelClass}">Shift Status</label><select class="${fieldClass}" name="status"><option value="check_in">Duty Check-In (Time In)</option><option value="check_out">Duty Check-Out (Time Out)</option><option value="on_call">On-Call Emergency Duty</option></select></div>
-          <div class="dlg-actions"><button type="button" data-mechanism-close class="${secondaryButton}">Cancel</button><button type="submit" class="${primaryButton}">Log Attendance</button></div>
-        </form>`
+        </div>`
       },
       leave: {
         subtitle: 'SSC Leave Protocol',
-        title: 'Leave of Absence',
+        title: 'Leave Of Absence',
         content: `<form data-tool="leave" class="dlg-form">
           <div class="dlg-row">
-            <div><label class="${labelClass}">Filing officer</label><input class="${fieldClass}" value="${escapeHtml(currentUser?.name ?? '')}" readonly><p class="dlg-note">From your signed-in account.</p></div>
+            <div><label class="${labelClass}">Filing officer</label><input class="${fieldClass}" value="${escapeHtml(currentUser?.name ?? '')}" readonly></div>
             <div><label class="${labelClass}">Position</label><input class="${fieldClass}" value="${escapeHtml(currentUser?.position ?? '')}" readonly></div>
           </div>
           <div class="dlg-row">
-            <div><label class="${labelClass}">Filing officer email</label><input class="${fieldClass}" name="email" type="email" required value="${escapeHtml(currentUser?.email ?? '')}" readonly><p class="dlg-note">Captured from your signed-in account.</p></div>
+            <div><label class="${labelClass}">Filing officer email</label><input class="${fieldClass}" name="email" type="email" required value="${escapeHtml(currentUser?.email ?? '')}" readonly></div>
             <div><label class="${labelClass}">Committee</label>${committeeField}</div>
           </div>
           <div class="dlg-row">
@@ -258,22 +367,12 @@
     modalBody.innerHTML = form.content;
     openDialog();
 
-    const dutyForm = modalBody.querySelector('form[data-tool="duty"]');
-    if (dutyForm && dutyForm.dataset.locked === 'true') {
-      // The officer is the signed-in account, so the first editable field is
-      // the event name.
-      modalBody.querySelector('[name="event"]')?.focus();
-    } else if (dutyForm) {
-      const officerNameInput = dutyForm.querySelector('[name="officerName"]');
-      const officerEmailInput = dutyForm.querySelector('[name="officerEmail"]');
-      const positionInput = dutyForm.querySelector('input[readonly]');
-      officerNameInput.addEventListener('input', () => {
-        const officer = directoryMembers.find(person => person.name.trim().toLocaleLowerCase() === officerNameInput.value.trim().toLocaleLowerCase());
-        officerEmailInput.value = officer?.email ?? '';
-        positionInput.value = officer?.role ?? '';
-        officerNameInput.setCustomValidity(officerNameInput.value.trim() && !officer ? 'Enter a name from the officer database.' : '');
-      });
-      officerNameInput.focus();
+    const dutyPanel = modalBody.querySelector('[data-duty-summary]');
+    if (dutyPanel) {
+      window.execDashboardRequest('attendance-clock')
+        .then(({ state }) => { dutyPanel.textContent = dutySummaryText(state); })
+        .catch(error => { dutyPanel.textContent = error.message || 'The duty clock is unavailable.'; });
+      modalBody.querySelector('[data-duty-punch-button]')?.focus();
     } else {
       modalBody.querySelector('input, button')?.focus();
     }
@@ -332,7 +431,7 @@
     // The dialog body holds the fund request form while it is open, so the form
     // is parked back in its holder before the import form replaces the body.
     parkFundForm();
-    modalSubtitle.textContent = 'Excel data import';
+    modalSubtitle.textContent = 'Excel Data Import';
     modalTitle.textContent = `Import ${spec.title}`;
     modalBody.innerHTML = `<form data-import-mechanism="${mechanism}" class="dlg-form">
       <p class="dlg-copy">Choose an Excel workbook with a header row on its first worksheet. The file is parsed in your browser, and the whole import is validated before rows are saved. ${mechanism === 'dtn'
@@ -475,6 +574,14 @@
     'CHED Memorandum No. 63, Series of 2017 Requirements': 'Documents and compliance procedures under CHED Memorandum No. 63 for off-campus student activities.'
   };
 
+  // The checkboxes list exactly the types the API validates, so one tracking
+  // number can cover several documents without the two lists drifting apart.
+  function dtnDocumentTypesHtml() {
+    return Object.keys(dtnTypeDescriptions).map(type =>
+      `<label class="dlg-check-option"><input type="checkbox" name="documentType" value="${escapeHtml(type)}"><span>${escapeHtml(type)}</span></label>`
+    ).join('');
+  }
+
   modalBody.addEventListener('click', event => {
     const templateButton = event.target.closest('[data-import-template]');
     if (templateButton) {
@@ -491,27 +598,46 @@
     }
     form.querySelector('[data-dtn-step="consent"]').hidden = true;
     form.querySelector('[data-dtn-step="details"]').hidden = false;
-    form.elements.requestorName.focus();
+    // Self-filing accounts have no editable requestor name, so the first
+    // editable control of the details step takes the focus instead.
+    const nextField = form.elements.requestorName
+      || form.querySelector('[data-dtn-step="details"] input:not([readonly]), [data-dtn-step="details"] select');
+    nextField?.focus();
   });
 
   modalBody.addEventListener('change', event => {
     const form = event.target.closest('form[data-tool="dtn"]');
     if (!form) return;
-    if (event.target.name === 'classification') {
-      for (const group of form.querySelectorAll('[data-dtn-position-group]')) {
-        const visible = group.dataset.dtnPositionGroup === event.target.value;
-        group.hidden = !visible;
-        const select = group.querySelector('select');
-        select.disabled = !visible;
-        select.required = visible;
-      }
+    if (event.target.name === 'position' && form.dataset.selfFiling !== 'true') {
+      // The classification is never typed: it follows the seat that was picked.
+      const seat = event.target.selectedOptions[0];
+      const classification = form.querySelector('[data-dtn-classification]');
+      if (seat && classification) classification.value = seat.dataset.dtnClassification || '';
     }
     if (event.target.name === 'documentType') {
-      form.querySelector('[data-dtn-type-help]').textContent = dtnTypeDescriptions[event.target.value] || 'Choose the closest matching document category.';
+      const checked = [...form.querySelectorAll('[name="documentType"]:checked')].map(input => input.value);
+      form.querySelector('[data-dtn-type-help]').textContent = checked.length === 1
+        ? (dtnTypeDescriptions[checked[0]] || 'Choose the closest matching document category.')
+        : (checked.length > 1
+          ? `${checked.length} document types selected for this tracking number.`
+          : 'Select every document this tracking number covers.');
     }
   });
 
   modalBody.addEventListener('submit', async event => {
+    const choiceForm = event.target.closest('form[data-duty-choice]');
+    if (choiceForm) {
+      event.preventDefault();
+      const picked = [...choiceForm.querySelectorAll('input[name="dutyEvent"]:checked')].map(input => Number(input.value));
+      if (picked.length === 0) {
+        const error = choiceForm.querySelector('[data-duty-choice-error]');
+        error.textContent = 'Tick at least one event.';
+        error.hidden = false;
+        return;
+      }
+      await submitDutyPunch('check_in', picked);
+      return;
+    }
     const importForm = event.target.closest('form[data-import-mechanism]');
     if (importForm) {
       event.preventDefault();
@@ -524,25 +650,27 @@
     const payload = Object.fromEntries(new FormData(form).entries());
     if (form.dataset.tool === 'dtn') {
       payload.privacyConsent = form.elements.privacyConsent.checked;
-      if (form.dataset.selfFiling === 'true') {
-        // The server fills these from the signed-in account as well; sending
-        // them keeps the two sides identical.
-        payload.requestorName = currentUser?.name ?? '';
-        payload.classification = currentUser?.dtnClassification ?? '';
-        payload.position = currentUser?.dtnPosition ?? '';
-      } else {
-        payload.position = payload.classification === 'Executive Officers'
-          ? payload.execPosition
-          : payload.classification === 'Executive Committee' ? payload.committeePosition : '';
-        delete payload.execPosition;
-        delete payload.committeePosition;
+      // Every checked document type is filed under the same tracking number.
+      delete payload.documentType;
+      payload.documentTypes = [...form.querySelectorAll('[name="documentType"]:checked')].map(input => input.value);
+      if (payload.documentTypes.length === 0) {
+        showToast('Select at least one document type.');
+        form.querySelector('[name="documentType"]')?.focus();
+        return;
       }
-    }
-    if (form.dataset.tool === 'duty' && !payload.officerEmail) {
-      form.elements.officerName.setCustomValidity('Enter a name from the officer database.');
-      form.elements.officerName.reportValidity();
-      form.elements.officerName.focus();
-      return;
+      // The API words the requestor name from the signed-in account or from
+      // the seat below, so the payload carries the seat alone. College
+      // Governors file without a seat name.
+      delete payload.classification;
+      const seat = form.elements.position;
+      if (seat && form.dataset.selfFiling !== 'true') {
+        if (!seat.value) {
+          showToast('Select the requestor position.');
+          seat.focus();
+          return;
+        }
+        payload.position = seat.value === '__governor' ? '' : seat.value;
+      }
     }
     try {
       const result = await window.execDashboardRequest(form.dataset.tool, {
@@ -566,7 +694,7 @@
         }, 3000);
         return;
       }
-      showToast(form.dataset.tool === 'duty' ? 'Attendance record saved.' : 'Leave request saved.');
+      showToast('Leave request saved.');
       closeTool();
     } catch (error) {
       showToast(error.message || 'The request could not be completed.');
@@ -576,6 +704,18 @@
   // Pages open the dialogs through data attributes so the same button markup
   // works on the dashboard and on every review queue.
   document.addEventListener('click', event => {
+    const punchButton = event.target.closest('[data-duty-punch]');
+    if (punchButton) {
+      event.preventDefault();
+      dutyPunch(punchButton.dataset.dutyPunch);
+      return;
+    }
+    const dialogPunch = event.target.closest('[data-duty-punch-button]');
+    if (dialogPunch) {
+      event.preventDefault();
+      dutyPunch(dialogPunch.dataset.dutyPunchButton);
+      return;
+    }
     const toolButton = event.target.closest('[data-mechanism]');
     if (toolButton) {
       event.preventDefault();

@@ -38,11 +38,9 @@ $leaveDays = static function (string $start, string $end): int {
         return 1;
     }
 };
-$committeeChoices = [];
-foreach ($queue as $request) {
-    $committeeChoices[(string) $request['committeeKey']] = (string) $request['committee'];
-}
-ksort($committeeChoices);
+// Every committee the council seats, not only the ones with a pending request,
+// so the filter never hides a seat that simply has nothing waiting in it.
+$committeeChoices = daluyan_committee_filter_choices();
 ?>
 <style>
   .leave-decision .field { min-height: 4.6rem; }
@@ -52,15 +50,13 @@ ksort($committeeChoices);
 <section class="hero">
   <div>
     <span class="eyebrow">CommAIRS · Leave</span>
-    <h1>Leave review <span class="grad-brand">queue</span></h1>
-    <p class="muted">Approve or reject pending leave requests. Every decision records the reviewer, the timestamp, and the remarks; decided requests move to the archive.</p>
+    <h1>Leave Review <span class="grad-brand">Queue</span></h1>
   </div>
   <div class="flex flex-wrap gap-2">
-    <a href="<?= base_url('executive/archive?type=leave') ?>" class="action-button"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Open archive</a>
     <button type="button" data-mechanism="leave" class="action-button is-warm"><i class="fa-solid fa-file-signature" aria-hidden="true"></i>File leave request</button>
     <?php if ($canImportMechanisms): ?>
     <button type="button" data-mechanism-import="leave" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import leave Excel</button>
-    <?php endif; ?>
+    <?php endif ?>
   </div>
 </section>
 
@@ -81,7 +77,7 @@ ksort($committeeChoices);
 <section class="panel overflow-hidden">
   <div class="panel-head flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
     <div>
-      <h2 class="text-sm font-semibold">Pending leave requests</h2>
+      <h2 class="text-sm font-semibold">Pending Leave Requests</h2>
       <p class="mt-1 text-[11px] text-slate-500">Requests stay here until a reviewer decides. Rejections require remarks.</p>
     </div>
     <div class="grid w-full gap-3 sm:grid-cols-2 lg:max-w-xl">

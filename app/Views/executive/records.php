@@ -11,8 +11,7 @@ $showApprover = in_array($roleKey, ['adviser', 'higher_executive'], true);
 <section class="hero">
   <div>
     <span class="eyebrow">Operations archive</span>
-    <h1>Recent <span class="grad-brand">records</span></h1>
-    <p class="muted">Explore attendance, DTN, leave, and fund request activity available in your access scope.</p>
+    <h1>Recent <span class="grad-brand">Records</span></h1>
   </div>
 </section>
 
@@ -24,7 +23,7 @@ $showApprover = in_array($roleKey, ['adviser', 'higher_executive'], true);
 
 <section class="panel overflow-hidden">
   <div class="panel-head flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-    <div><h2 class="text-sm font-semibold">Activity register</h2><p class="mt-1 text-[11px] text-slate-500">The latest 100 records are available. Search and combine filters to find an entry.</p></div>
+    <div><h2 class="text-sm font-semibold">Activity Register</h2><p class="mt-1 text-[11px] text-slate-500">The latest 100 records are available. Search and combine filters to find an entry.</p></div>
     <div class="grid w-full gap-2 sm:grid-cols-2 lg:max-w-3xl lg:grid-cols-[1fr_180px_180px]">
       <label class="sr-only" for="records-search">Search records</label>
       <input id="records-search" class="field" type="search" placeholder="Search reference, event, or detail...">
@@ -44,6 +43,9 @@ $showApprover = in_array($roleKey, ['adviser', 'higher_executive'], true);
 </section>
 <script>
   const showApprover = <?= $showApprover ? 'true' : 'false' ?>;
+  // Every committee the council seats, keyed by committee key, so the dropdown
+  // can offer a seat that has no record on screen yet.
+  const committeeFilters = <?= json_encode(daluyan_committee_filter_choices(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
   let activityRecords = [];
   const recordsSearch = document.getElementById('records-search');
   const recordsType = document.getElementById('records-type');
@@ -51,6 +53,24 @@ $showApprover = in_array($roleKey, ['adviser', 'higher_executive'], true);
 
   function populateRecordFilter(select, options) {
     select.insertAdjacentHTML('beforeend', options.map(option => `<option value="${window.execDashboardEscape(option.value)}">${window.execDashboardEscape(option.label)}</option>`).join(''));
+  }
+
+  function committeeFilterOptions() {
+    const options = Object.entries(committeeFilters).map(([value, label]) => ({ value, label }));
+    // A record filed under a seat the directory no longer lists still needs a
+    // choice, otherwise those rows vanish as soon as a committee is picked. The
+    // adviser seat is a faculty appointment rather than a committee, so it never
+    // becomes a filter choice.
+    for (const item of activityRecords) {
+      const key = item.committeeKey || '';
+      if (key === '' || key === 'Adviser') continue;
+      if (!options.some(option => option.value === key)) {
+        options.push({ value: key, label: item.committee || key });
+      }
+    }
+    options.sort((left, right) => left.label.localeCompare(right.label));
+    options.push({ value: '__unassigned__', label: 'No committee assigned' });
+    return options;
   }
 
   populateRecordFilter(recordsType, [
@@ -65,9 +85,10 @@ $showApprover = in_array($roleKey, ['adviser', 'higher_executive'], true);
     const committee = recordsCommittee.value;
     const filtered = activityRecords.filter(item => {
       const searchable = [item.type, item.subject, item.detail, item.committee, item.status].join(' ').toLowerCase();
+      const committeeKey = item.committeeKey || '';
       return (!query || searchable.includes(query))
         && (!type || item.type === type)
-        && (!committee || (committee === '__unassigned__' ? !item.committee : item.committee === committee));
+        && (!committee || (committee === '__unassigned__' ? !committeeKey : committeeKey === committee));
     });
     const rows = filtered.map(item => {
       const status = item.status.toLowerCase();
@@ -90,13 +111,7 @@ $showApprover = in_array($roleKey, ['adviser', 'higher_executive'], true);
   async function loadRecords() {
     const { stats } = await window.execDashboardRequest('dashboard');
     activityRecords = stats.recentActivity;
-    populateRecordFilter(recordsCommittee, [
-      ...stats.committeeOptions.map(committee => ({
-        value: committee.key,
-        label: committee.name
-      })),
-      { value: '__unassigned__', label: 'No committee assigned' }
-    ]);
+    populateRecordFilter(recordsCommittee, committeeFilterOptions());
     document.getElementById('sidebar-dtn-count').textContent = stats.dtnRequests;
     document.getElementById('sidebar-attendance-count').textContent = stats.attendanceApprovals.length;
     const fundBadge = document.getElementById('sidebar-fund-request-count');

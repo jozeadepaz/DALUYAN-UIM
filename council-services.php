@@ -56,11 +56,11 @@ $councilServices = [
     [
         'title' => 'Event Duty Tracker',
         'tag' => 'Operations',
-        'desc' => 'Log check-in, check-out, or on-call duty for events and committee shifts under your name and position on record.',
+        'desc' => 'Time in when your shift starts and time out when it ends; both punches close in one click and wait for adviser or executive approval.',
         'href' => base_url($mechanismHost . '?tool=duty'),
     ],
     [
-        'title' => 'Leave of Absence',
+        'title' => 'Leave Of Absence',
         'tag' => 'Administrative',
         'desc' => 'File a formal LOA with your committee, inclusive dates, and justification for head review.',
         'href' => base_url($mechanismHost . '?tool=leave'),
@@ -88,7 +88,10 @@ if ($isExecutiveWorkspace) {
         'href' => base_url('executive/dashboard'),
     ];
 }
-if ($canReviewDtn) {
+// The queue lives inside the executive workspace, so it only gets a card for
+// accounts that still hold that workspace: a rejected DTN review link has to be
+// closed here too, not only in the navigation.
+if ($isExecutiveWorkspace && $canReviewDtn) {
     $elevatedServices[] = [
         'title' => 'DTN Review Queue',
         'tag' => 'Secretariat',
@@ -137,6 +140,7 @@ $renderService = static function (array $service, int $number): string {
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="assets/css/brand.css">
+  <script src="assets/js/page-buffer.js"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -216,7 +220,7 @@ $renderService = static function (array $service, int $number): string {
   <main>
     <div class="wrap">
       <span class="eyebrow"><i class="fa-solid fa-circle" aria-hidden="true"></i> Internal mechanism protocols</span>
-      <h1>Council services</h1>
+      <h1>Council Services</h1>
       <p class="intro">Automated forms, live attendance logging, document tracking, and fund review for every committee.</p>
       <div class="identity">
         <div>

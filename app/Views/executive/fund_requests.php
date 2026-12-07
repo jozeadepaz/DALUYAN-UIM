@@ -1,9 +1,11 @@
 <?php
 /**
- * Fund request review queue — CommFIMA, Finance Officers, and advisers.
+ * Fund request review queue — CommFIMA, the finance officers, and the
+ * council-wide oversight (adviser and higher executives).
  *
- * Reads like the rest of the workspace: a hero, a card grid for the queue, and
- * two supporting panels, so the review page matches the other review tabs.
+ * Reads like the rest of the workspace: a hero whose primary action opens the
+ * fund request form, then a card grid for the queue, so the review page matches
+ * the other review tabs.
  *
  * Variables expected from FundRequests::index():
  *   $user        — current user array
@@ -14,13 +16,15 @@
 
 $counts      = $counts ?? ['pending' => count($requests), 'released' => 0, 'rejected' => 0];
 $totalAmount = $totalAmount ?? 0.0;
+// Backfilling fund rows follows the fund review rule, the same gate the import
+// endpoint applies before it writes a row.
+$canImportFundRequests = daluyan_can_review_fund_requests($user);
 
 $statusStyles = [
     'pending'  => ['is-pending', 'fa-hourglass-half', 'border-brandAmber/20 bg-brandAmber/10 text-brandAmber'],
     'released' => ['is-complete', 'fa-circle-check', 'border-emerald-400/20 bg-emerald-400/10 text-emerald-300'],
     'rejected' => ['', 'fa-circle-xmark', 'border-rose-400/20 bg-rose-400/10 text-rose-300'],
 ];
-$backHref = daluyan_is_executive_workspace_user($user) ? base_url('executive/dashboard') : base_url('my-dashboard');
 
 $eventChoices = [];
 foreach ($requests as $request) {
@@ -38,14 +42,13 @@ sort($eventChoices, SORT_NATURAL | SORT_FLAG_CASE);
 <section class="hero">
   <div>
     <span class="eyebrow">CommFIMA · Finance</span>
-    <h1>Fund request <span class="grad-brand">review</span></h1>
-    <p class="muted">Check the approved resolution, the release amount, and the e-signature before releasing or rejecting a request. Released and rejected requests are filed in the Archive.</p>
+    <h1>Fund Request <span class="grad-brand">Review</span></h1>
   </div>
   <div class="flex flex-wrap gap-2">
-    <?php if (daluyan_is_executive_workspace_user($user)): ?>
-    <a href="<?= base_url('executive/archive?type=fund') ?>" class="action-button"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Open archive</a>
+    <button type="button" data-mechanism="fund" class="action-button is-warm"><i class="fa-solid fa-file-signature" aria-hidden="true"></i>File fund request</button>
+    <?php if ($canImportFundRequests): ?>
+    <button type="button" data-mechanism-import="fund" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import fund Excel</button>
     <?php endif ?>
-    <a href="<?= $backHref ?>" class="action-button"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to workspace</a>
   </div>
 </section>
 
@@ -76,7 +79,7 @@ sort($eventChoices, SORT_NATURAL | SORT_FLAG_CASE);
   <div class="panel-head flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-3">
       <span class="grid h-11 w-11 flex-none place-items-center rounded-xl border border-brandCyan/20 bg-brandCyan/10 text-brandCyan"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i></span>
-      <div><h2 class="text-sm font-semibold">Review queue</h2><p class="mt-1 text-[11px] text-slate-500">Requests stay here until a reviewer releases or rejects them. Decisions move to the Archive. Rejections need remarks.</p></div>
+      <div><h2 class="text-sm font-semibold">Review Queue</h2><p class="mt-1 text-[11px] text-slate-500">Requests stay here until a reviewer releases or rejects them. Decisions move to the Archive. Rejections need remarks.</p></div>
     </div>
     <span class="status-tag is-pending"><i class="fa-solid fa-hourglass-half mr-1.5" aria-hidden="true"></i><?= $counts['pending'] ?> awaiting decision</span>
   </div>
@@ -200,19 +203,4 @@ sort($eventChoices, SORT_NATURAL | SORT_FLAG_CASE);
   fundEvent.addEventListener('change', filterFundRequests);
   filterFundRequests();
 </script>
-
-<section class="grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
-  <article class="panel p-5 sm:p-6">
-    <span class="eyebrow">Review workflow</span>
-    <h2 class="mt-3 text-lg font-semibold">Open a request before you decide</h2>
-    <p class="mt-2 max-w-2xl text-xs leading-relaxed text-slate-400">Each card links to the resolution PDF, the project head's e-signature, and a printable summary. Open the request, confirm the amount and event details, then release it or reject it with remarks. The submitting officer is emailed the decision automatically.</p>
-    <button type="button" data-mechanism="fund" class="action-button is-warm mt-5"><i class="fa-solid fa-file-signature" aria-hidden="true"></i>Open the fund request form</button>
-  </article>
-  <article class="panel p-5 sm:p-6">
-    <span class="eyebrow">Access and scope</span>
-    <h2 class="mt-3 text-lg font-semibold">Who can review</h2>
-    <p class="mt-2 text-xs leading-relaxed text-slate-400">Advisers, executives, the Finance Officer and Deputy Finance Officer, and every CommFIMA member can open this queue. Other officers only see their own confirmation page after submitting. Every action records the reviewer and is limited to requests that are still pending.</p>
-    <a href="<?= esc($backHref) ?>" class="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-brandCyan hover:text-white">Back to dashboard <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-  </article>
-</section>
 <?= $this->endSection() ?>

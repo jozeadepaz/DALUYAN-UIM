@@ -23,10 +23,14 @@ $routes->group('api', function ($routes) {
     $routes->get('workspace',  'Api::workspace');
     $routes->get('directory',  'Api::directory');
     $routes->get('dashboard',  'Api::dashboard');
+    $routes->get('attendance-clock', 'Api::attendanceClock');
     $routes->get('dtn-requests', 'Api::dtnRequests');
     $routes->get('committees', 'Api::committees');
     $routes->get('account-directory', 'Api::accountDirectory');
     $routes->post('account-status', 'Api::accountStatus');
+    $routes->post('account-create', 'Api::accountCreate');
+    $routes->post('account-remove', 'Api::accountRemove');
+    $routes->post('account-activate-all', 'Api::accountActivateAll');
     $routes->get('fund-requests-pending', 'Api::fundRequestsPending');
     $routes->post('login',     'Api::login');
     $routes->post('logout',    'Api::logout');
@@ -36,6 +40,7 @@ $routes->group('api', function ($routes) {
     $routes->post('event-save',  'Api::eventSave');
     $routes->post('dtn',         'Api::dtn');
     $routes->post('duty',        'Api::duty');
+    $routes->post('duty-punch',  'Api::dutyPunch');
     $routes->post('leave',       'Api::leave');
     $routes->post('import-dtn',  'Api::importDtn');
     $routes->post('import-duty', 'Api::importDuty');
@@ -46,6 +51,14 @@ $routes->group('api', function ($routes) {
 
 // Member dashboard — requires auth
 $routes->get('my-dashboard', 'Dashboard::index', ['filter' => 'auth']);
+
+// Account profile — the officer's own details and the reusable e-signature.
+$routes->get('profile', 'Profile::index', ['filter' => 'auth']);
+$routes->get('profile/signature', 'Profile::signature', ['filter' => 'auth']);
+$routes->post('profile', 'Profile::save', ['filter' => 'auth']);
+
+// Document attached to a released DTN request — requestor, filer, and reviewers.
+$routes->get('dtn-approval/(:num)', 'DtnApprovals::download/$1', ['filter' => 'auth']);
 
 // Executive dashboard — requires executive or adviser role
 $routes->group('executive', ['filter' => 'executive'], function ($routes) {

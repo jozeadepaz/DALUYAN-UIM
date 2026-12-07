@@ -11,10 +11,38 @@
   const feedback = byId('account-feedback');
   const safe = window.execDashboardEscape;
 
+  // Hero actions and the add-account dialog. Every handler checks its own ref,
+  // so a markup change removes a control without breaking the roster.
+  const addButton = byId('account-add');
+  const activateAllButton = byId('account-activate-all');
+  const modal = byId('account-modal');
+  const form = byId('account-form');
+  const formError = byId('account-form-error');
+  const nameField = byId('account-name');
+  const emailField = byId('account-email');
+  const roleField = byId('account-role');
+  const positionField = byId('account-position');
+  const committeeField = byId('account-committee-field');
+  const committeeSelect = byId('account-committee');
+  const adviserNote = byId('account-adviser-note');
+  const passwordField = byId('account-password');
+  const saveButton = byId('account-save');
+
+  // The full committee roster arrives from the page so the filter can name a
+  // seat that has no account yet; accounts add any key the roster omits.
+  const committeeFilters = window.DALUYAN_COMMITTEE_FILTERS || {};
+  // The adviser seat is a faculty appointment, not a committee, so the account
+  // that carries it never becomes a filter choice.
+  const ADVISER_SEAT = 'Adviser';
+
   let accounts = [];
   let currentAccountId = null;
   let canManage = page.dataset.canManage === '1';
   let feedbackTimer = null;
+  // The add form and the bulk switch each hold their own write, so the page
+  // disables them one at a time instead of sharing the per-row lock.
+  let creating = false;
+  let activating = false;
   // Buttons stay disabled while their own request is in flight so a double
   // click cannot race two opposite writes for the same account.
   const saving = new Set();
@@ -47,12 +75,19 @@
 
   function updateCommitteeOptions() {
     const selected = committeeFilter.value;
-    const keys = [...new Set(accounts.map(account => account.committee))]
-      .sort((left, right) => left.localeCompare(right));
-    committeeFilter.innerHTML = '<option value="">All committees</option>' + keys
-      .map(key => `<option value="${safe(key)}">${safe(key)}</option>`)
+    const options = Object.entries(committeeFilters).map(([value, label]) => ({ value, label }));
+    for (const account of accounts) {
+      const key = account.committeeKey || '';
+      if (key === '' || key === ADVISER_SEAT) continue;
+      if (!options.some(option => option.value === key)) {
+        options.push({ value: key, label: account.committee || key });
+      }
+    }
+    options.sort((left, right) => left.label.localeCompare(right.label));
+    committeeFilter.innerHTML = '<option value="">All committees</option>' + options
+      .map(option => `<option value="${safe(option.value)}">${safe(option.label)}</option>`)
       .join('');
-    committeeFilter.value = keys.includes(selected) ? selected : '';
+    committeeFilter.value = options.some(option => option.value === selected) ? selected : '';
   }
 
   function accessCell(account) {
@@ -65,8 +100,12 @@
     const label = busy
       ? 'Updating...'
       : `${account.active ? '<i class="fa-solid fa-toggle-on" aria-hidden="true"></i> Inactivate' : '<i class="fa-solid fa-toggle-off" aria-hidden="true"></i> Activate'}`;
+    // Removing is a hard delete the server refuses once the account holds council
+    // records, so it sits beside the switch rather than behind a menu.
+    const remove = `<button type="button" class="action-button account-remove" data-account-remove
+      data-account-id="${account.id}" aria-label="Remove ${safe(account.name)}"${busy ? ' disabled' : ''}><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>`;
     return `<button type="button" class="action-button activation-toggle ${account.active ? 'is-active' : 'is-inactive'}"
-      data-account-toggle data-account-id="${account.id}" data-account-active="${account.active ? '1' : '0'}"${busy ? ' disabled' : ''}>${label}</button>`;
+      data-account-toggle data-account-id="${account.id}" data-account-active="${account.active ? '1' : '0'}"${busy ? ' disabled' : ''}>${label}</button>${remove}`;
   }
 
   function render() {
@@ -74,7 +113,8 @@
     const status = statusFilter.value;
     const query = search.value.trim().toLowerCase();
     const filtered = accounts.filter(account => {
-      if (committee && account.committee !== committee) return false;
+      const committeeKey = account.committeeKey || '';
+      if (committee && committeeKey !== committee) return false;
       if (status === 'active' && !account.active) return false;
       if (status === 'inactive' && account.active) return false;
       if (!query) return true;
@@ -85,15 +125,22 @@
     rows.innerHTML = filtered.map(account => `<tr>
       <td><strong class="font-medium text-slate-100">${safe(account.name)}</strong><span class="mt-1 block text-[10px] text-slate-500">${safe(account.email)}</span></td>
       <td>${safe(account.committee)}</td>
-      <td>${safe(account.position ? `${account.roleLabel} · ${account.position}` : account.roleLabel)}</td>
+      <td>${safe(account.position || account.roleLabel)}</td>
       <td class="text-right">${accessCell(account)}</td>
     </tr>`).join('') || `<tr><td class="empty-state" colspan="4">${accounts.length ? 'No accounts match these filters.' : 'No council accounts are listed.'}</td></tr>`;
 
     setText('committee-members-total', accounts.length);
     setText('committee-active-total', accounts.filter(account => account.active).length);
     setText('committee-pending-total', accounts.filter(account => !account.active).length);
-    setText('committee-total', new Set(accounts.map(account => account.committee)).size);
+    // The adviser seat is not a committee, so it never counts toward the roster.
+    setText('committee-total', new Set(accounts
+      .map(account => account.committeeKey || '')
+      .filter(key => key !== '' && key !== ADVISER_SEAT)).size);
     setText('committee-member-count', `Showing ${filtered.length} of ${accounts.length} accounts`);
+    // The bulk switch only makes sense while something is still closed.
+    if (activateAllButton) {
+      activateAllButton.disabled = !canManage || activating || !accounts.some(account => !account.active);
+    }
   }
 
   async function loadAccounts() {
@@ -114,7 +161,81 @@
     }
   }
 
+  function setFormError(message) {
+    if (!formError) return;
+    formError.textContent = message || '';
+    formError.classList.toggle('hidden', !message);
+  }
+
+  function syncRoleFields() {
+    if (!roleField || !committeeField || !adviserNote) return;
+    // The faculty adviser holds the appointment itself rather than a committee,
+    // so the seat follows the role and the committee choice steps aside.
+    const adviser = roleField.value === 'adviser';
+    committeeField.classList.toggle('hidden', adviser);
+    adviserNote.classList.toggle('hidden', !adviser);
+    if (committeeSelect) {
+      committeeSelect.disabled = adviser;
+      committeeSelect.required = !adviser;
+    }
+    if (adviser && positionField && positionField.value.trim() === '') {
+      positionField.value = 'Adviser';
+    }
+  }
+
+  function openModal() {
+    if (!modal || !form) return;
+    form.reset();
+    setFormError('');
+    if (roleField) {
+      const regular = Array.from(roleField.options).find(option => option.value !== 'adviser');
+      if (regular) roleField.value = regular.value;
+    }
+    syncRoleFields();
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    if (nameField) window.setTimeout(() => nameField.focus(), 30);
+  }
+
+  function closeModal() {
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  async function removeAccount(accountId) {
+    const account = accounts.find(item => item.id === accountId);
+    if (!account) return;
+    const confirmed = window.confirm(`Remove ${account.name}? The account is deleted for good. An officer who already holds council records is kept for the audit trail and must be inactivated instead.`);
+    if (!confirmed) return;
+
+    saving.add(accountId);
+    render();
+    try {
+      const result = await window.execDashboardRequest('account-remove', {
+        method: 'POST',
+        body: JSON.stringify({ id: accountId })
+      });
+      const removed = result.account;
+      if (!removed || !removed.id) throw new Error('The account removal returned an invalid response.');
+      accounts = accounts.filter(item => item.id !== removed.id);
+      updateCommitteeOptions();
+      setFeedback(`${removed.name} was removed from the council roster.`, 'success');
+    } catch (error) {
+      setFeedback(error.message || 'Unable to remove the account.', 'error');
+    } finally {
+      saving.delete(accountId);
+      render();
+    }
+  }
+
   rows.addEventListener('click', async event => {
+    const removeButton = event.target.closest('[data-account-remove]');
+    if (removeButton) {
+      if (removeButton.disabled) return;
+      await removeAccount(Number(removeButton.dataset.accountId));
+      return;
+    }
     const button = event.target.closest('[data-account-toggle]');
     if (!button || button.disabled) return;
     const accountId = Number(button.dataset.accountId);
@@ -140,6 +261,108 @@
       render();
     }
   });
+
+  if (addButton) addButton.addEventListener('click', openModal);
+
+  if (roleField) roleField.addEventListener('change', syncRoleFields);
+
+  if (modal) {
+    modal.addEventListener('click', event => {
+      if (event.target === modal || event.target.closest('[data-close-account-modal]')) closeModal();
+    });
+  }
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && modal && !modal.classList.contains('hidden')) closeModal();
+  });
+
+  if (form) {
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (creating) return;
+      if (!canManage) {
+        setFormError('Only the adviser and the higher executives may add accounts.');
+        return;
+      }
+      const payload = {
+        name: nameField ? nameField.value.trim() : '',
+        email: emailField ? emailField.value.trim() : '',
+        role: roleField ? roleField.value : '',
+        position: positionField ? positionField.value.trim() : '',
+        committee: committeeSelect && !committeeSelect.disabled ? committeeSelect.value : '',
+        password: passwordField ? passwordField.value : ''
+      };
+      if (!payload.name || !payload.email || !payload.position) {
+        setFormError('Enter the full name, university email, and position.');
+        return;
+      }
+      if (payload.password.length < 12) {
+        setFormError('The initial password must be 12 to 72 characters.');
+        return;
+      }
+      if (payload.role !== 'adviser' && !payload.committee) {
+        setFormError('Choose the committee the officer sits on.');
+        return;
+      }
+
+      creating = true;
+      setFormError('');
+      if (saveButton) {
+        saveButton.disabled = true;
+        saveButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>Creating...';
+      }
+      try {
+        const result = await window.execDashboardRequest('account-create', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        const created = result.account;
+        if (!created || !created.id) throw new Error('The account form returned an invalid response.');
+        closeModal();
+        setFeedback(`${created.name} was added to ${created.committee} and can sign in.`, 'success');
+        // The roster is ordered by committee on the server, so reload it rather
+        // than guessing where the new row belongs.
+        await loadAccounts();
+      } catch (error) {
+        setFormError(error.message || 'Unable to add the account.');
+      } finally {
+        creating = false;
+        if (saveButton) {
+          saveButton.disabled = false;
+          saveButton.innerHTML = '<i class="fa-solid fa-user-plus" aria-hidden="true"></i>Create account';
+        }
+      }
+    });
+  }
+
+  if (activateAllButton) {
+    activateAllButton.addEventListener('click', async () => {
+      if (!canManage || activating) return;
+      const inactive = accounts.filter(account => !account.active).length;
+      if (inactive === 0) {
+        setFeedback('Every council account is already active.', 'success');
+        return;
+      }
+      const confirmed = window.confirm(`Activate ${inactive} account${inactive === 1 ? '' : 's'}? Each of them will be able to sign in.`);
+      if (!confirmed) return;
+
+      activating = true;
+      render();
+      try {
+        const result = await window.execDashboardRequest('account-activate-all', {
+          method: 'POST',
+          body: JSON.stringify({})
+        });
+        accounts = accounts.map(account => ({ ...account, active: true }));
+        setFeedback(`${result.activated} account${result.activated === 1 ? ' was' : 's were'} activated; all ${result.total} council accounts can now sign in.`, 'success');
+      } catch (error) {
+        setFeedback(error.message || 'Unable to activate the accounts.', 'error');
+      } finally {
+        activating = false;
+        render();
+      }
+    });
+  }
 
   committeeFilter.addEventListener('change', render);
   statusFilter.addEventListener('change', render);

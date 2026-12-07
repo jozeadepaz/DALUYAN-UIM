@@ -6,14 +6,13 @@
   <section class="hero">
     <div>
       <span class="eyebrow">Schedule &amp; activity</span>
-      <h1>Manage <span class="grad-brand">events</span></h1>
-      <p class="muted">Create event schedules and review attendance.</p>
+      <h1>Manage <span class="grad-brand">Events</span></h1>
     </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <?php if ($canManageEvents): ?>
-        <button id="import-events" type="button" class="action-button" disabled><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Excel</button>
-      <?php endif; ?>
+    <div class="flex flex-wrap gap-2">
       <button id="create-event" type="button" class="action-button is-warm" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i>Create event</button>
+      <?php if ($canManageEvents): ?>
+      <button id="import-events" type="button" class="action-button" disabled><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import events Excel</button>
+      <?php endif ?>
     </div>
   </section>
 
@@ -21,7 +20,7 @@
 
   <section class="panel overflow-hidden">
     <div class="panel-head flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div><h2 class="text-sm font-semibold">Events and shifts</h2><p class="mt-1 text-[11px] text-slate-500">The Active event badge appears for events scheduled for today.</p></div>
+      <div><h2 class="text-sm font-semibold">Events And Shifts</h2><p class="mt-1 text-[11px] text-slate-500">The Active event badge appears while today's start and end time are running; events without times stay active all day.</p></div>
       <label class="w-full sm:max-w-sm"><span class="sr-only">Search events</span><input id="event-search" class="field" type="search" placeholder="Search event or venue..."></label>
     </div>
     <div id="event-grid" class="attendance-card-grid p-4">
@@ -33,7 +32,7 @@
   <div id="event-modal" class="hidden fixed inset-0 z-[100] items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="event-modal-title">
     <div class="panel event-modal-panel w-full max-w-xl overflow-hidden">
       <div class="panel-head flex items-center justify-between gap-4">
-        <div><span class="eyebrow">Event schedule</span><h2 id="event-modal-title" class="mt-2 text-base font-semibold">Create event</h2></div>
+        <div><span class="eyebrow">Event Schedule</span><h2 id="event-modal-title" class="mt-2 text-base font-semibold">Create Event</h2></div>
         <button type="button" class="action-button" data-close-event-modal aria-label="Close event form"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
       <form id="event-form" class="grid gap-4 p-5">
@@ -50,6 +49,15 @@
             <input id="event-venue" class="field" type="text" maxlength="200" required>
           </label>
         </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="period-control">Starts
+            <input id="event-start-time" class="field" type="time">
+          </label>
+          <label class="period-control">Ends
+            <input id="event-end-time" class="field" type="time">
+          </label>
+          <p class="text-[10px] leading-relaxed text-slate-500 sm:col-span-2">Leave both blank for an all-day event. Members can only time in to an event while this window is running.</p>
+        </div>
         <div id="event-modal-error" class="hidden rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200" role="alert"></div>
         <div class="flex justify-end gap-2">
           <button type="button" class="action-button" data-close-event-modal>Cancel</button>
@@ -63,7 +71,7 @@
   <div id="event-import-modal" class="hidden fixed inset-0 z-[100] items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="event-import-title">
     <div class="panel event-modal-panel w-full max-w-xl overflow-hidden">
       <div class="panel-head flex items-center justify-between gap-4">
-        <div><span class="eyebrow">Excel data import</span><h2 id="event-import-title" class="mt-2 text-base font-semibold">Import events</h2></div>
+        <div><span class="eyebrow">Excel Data Import</span><h2 id="event-import-title" class="mt-2 text-base font-semibold">Import Events</h2></div>
         <button type="button" class="action-button" data-close-event-import aria-label="Close import form"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
       <form id="event-import-form" class="grid gap-4 p-5">
@@ -71,7 +79,7 @@
         <label class="period-control">Excel file
           <input id="event-import-file" class="field" type="file" accept=".xlsx,.xls" required>
         </label>
-        <p class="text-[10px] leading-relaxed text-slate-500">Required columns: eventName, eventDate, venue. Use YYYY-MM-DD for eventDate; real Excel dates are converted automatically. Up to 100 rows per file.</p>
+        <p class="text-[10px] leading-relaxed text-slate-500">Required columns: eventName, eventDate, venue. Optional: startTime, endTime as HH:MM (leave blank for an all-day event). Use YYYY-MM-DD for eventDate; real Excel dates are converted automatically. Up to 100 rows per file.</p>
         <div id="event-import-feedback" class="hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
         <div class="flex flex-wrap justify-end gap-2">
           <button id="event-import-template" type="button" class="action-button"><i class="fa-solid fa-download" aria-hidden="true"></i>Download template</button>

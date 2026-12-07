@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS users (
   seed_key VARCHAR(64) NULL UNIQUE,
   name VARCHAR(160) NOT NULL,
   email VARCHAR(254) NOT NULL UNIQUE,
+  contact_number VARCHAR(32) NULL,
   role_key VARCHAR(32) NOT NULL,
   position VARCHAR(160) NOT NULL,
   directory_category VARCHAR(32) NOT NULL,
@@ -43,6 +44,9 @@ CREATE TABLE IF NOT EXISTS users (
   tag_color VARCHAR(32) NOT NULL DEFAULT 'brandCyan',
   icon VARCHAR(64) NOT NULL DEFAULT 'fa-user',
   directory_visible TINYINT(1) NOT NULL DEFAULT 1,
+  esignature_file VARCHAR(255) NULL,
+  esignature_mime VARCHAR(64) NULL,
+  esignature_uploaded_at DATETIME NULL,
   password_hash VARCHAR(255) NULL,
   active TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -66,6 +70,8 @@ CREATE TABLE IF NOT EXISTS duty_events (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   event_name VARCHAR(200) NOT NULL UNIQUE,
   event_date DATE NOT NULL,
+  start_time TIME NULL,
+  end_time TIME NULL,
   venue VARCHAR(200) NOT NULL,
   created_by BIGINT UNSIGNED NOT NULL,
   updated_by BIGINT UNSIGNED NOT NULL,
@@ -118,7 +124,7 @@ CREATE TABLE IF NOT EXISTS dtn_requests (
   requestor_name VARCHAR(200) NOT NULL,
   requestor_classification VARCHAR(40) NOT NULL,
   requestor_position VARCHAR(100) NOT NULL,
-  document_type VARCHAR(100) NOT NULL,
+  document_type VARCHAR(600) NOT NULL,
   project_title VARCHAR(255) NOT NULL,
   purpose TEXT NOT NULL,
   privacy_consent TINYINT(1) NOT NULL DEFAULT 1,
@@ -140,11 +146,29 @@ CREATE TABLE IF NOT EXISTS dtn_requests (
   CONSTRAINT fk_dtn_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
+-- Documents attached when a DTN is released. One release may carry several
+-- files, and the download route addresses a single file row.
+CREATE TABLE IF NOT EXISTS dtn_approval_files (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  request_id BIGINT UNSIGNED NOT NULL,
+  file_name VARCHAR(255) NOT NULL,
+  original_name VARCHAR(255) NOT NULL,
+  mime VARCHAR(128) NOT NULL,
+  size INT UNSIGNED NOT NULL,
+  uploaded_by BIGINT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_dtn_approval_request (request_id),
+  INDEX idx_dtn_approval_uploader (uploaded_by),
+  CONSTRAINT fk_dtn_approval_request FOREIGN KEY (request_id) REFERENCES dtn_requests(id) ON DELETE CASCADE,
+  CONSTRAINT fk_dtn_approval_uploader FOREIGN KEY (uploaded_by) REFERENCES users(id)
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS attendance_records (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   officer_id BIGINT UNSIGNED NOT NULL,
-  event_name VARCHAR(200) NOT NULL,
-  venue VARCHAR(200) NOT NULL,
+  event_name VARCHAR(500) NOT NULL,
+  event_ids VARCHAR(255) NULL,
+  venue VARCHAR(500) NOT NULL,
   status ENUM('checked_in','complete','on_call') NOT NULL,
   check_in_at DATETIME NOT NULL,
   check_out_at DATETIME NULL,
@@ -161,8 +185,9 @@ CREATE TABLE IF NOT EXISTS attendance_records (
 CREATE TABLE IF NOT EXISTS attendance_entry_requests (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   officer_id BIGINT UNSIGNED NOT NULL,
-  event_name VARCHAR(200) NOT NULL,
-  venue VARCHAR(200) NOT NULL,
+  event_name VARCHAR(500) NOT NULL,
+  event_ids VARCHAR(255) NULL,
+  venue VARCHAR(500) NOT NULL,
   duty_action ENUM('check_in','check_out','on_call') NOT NULL,
   submitted_by BIGINT UNSIGNED NOT NULL,
   status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',

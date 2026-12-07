@@ -10,14 +10,14 @@ $canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
   <section class="hero">
     <div>
       <span class="eyebrow">Duty logs</span>
-      <h1>Attendance <span class="grad-brand">records</span></h1>
-      <p class="muted">Search database-backed event attendance and review shift details.</p>
+      <h1>Attendance <span class="grad-brand">Records</span></h1>
     </div>
     <div class="flex flex-wrap gap-2">
-      <button type="button" data-mechanism="duty" class="action-button"><i class="fa-solid fa-plus" aria-hidden="true"></i>Log duty entry</button>
+      <button type="button" data-duty-punch="check_in" class="action-button is-warm"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>Time in</button>
+      <button type="button" data-duty-punch="check_out" class="action-button"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Time out</button>
       <?php if ($canImportMechanisms): ?>
-      <button type="button" data-mechanism-import="duty" class="action-button is-warm"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</button>
-      <?php endif; ?>
+      <button type="button" data-mechanism-import="duty" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</button>
+      <?php endif ?>
     </div>
   </section>
 
@@ -29,7 +29,7 @@ $canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
 
   <section class="panel overflow-hidden">
     <div class="panel-head flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-      <div><h2 class="text-sm font-semibold">Attendance log</h2><p class="mt-1 text-[11px] text-slate-500">Latest 100 records within your access scope.</p></div>
+      <div><h2 class="text-sm font-semibold">Attendance Log</h2><p class="mt-1 text-[11px] text-slate-500">Latest 100 records within your access scope.</p></div>
       <div class="grid w-full gap-3 sm:grid-cols-2 lg:max-w-2xl">
         <label class="period-control">Event / shift
           <select id="attendance-event-filter" class="field" aria-label="Filter attendance by event"><option value="">All events</option></select>

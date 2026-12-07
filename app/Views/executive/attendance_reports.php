@@ -4,8 +4,7 @@
   <section class="hero">
     <div>
       <span class="eyebrow">Data &amp; insights</span>
-      <h1>Reports <span class="grad-brand">&amp; export</span></h1>
-      <p class="muted">Attendance totals, committee participation, activity trends, and downloadable records.</p>
+      <h1>Reports <span class="grad-brand">&amp; Export</span></h1>
     </div>
     <div class="grid w-full gap-3 sm:grid-cols-2 sm:max-w-lg">
       <label class="period-control">Event / shift
@@ -36,21 +35,21 @@
     </div>
     <div class="grid gap-5 xl:grid-cols-2">
       <article class="panel overflow-hidden">
-        <div class="panel-head"><h2 class="text-xs font-semibold">Duty hours over time</h2><p id="report-chart-description" class="mt-1 text-[10px] text-slate-500">Recorded hours by day.</p></div>
+        <div class="panel-head"><h2 class="text-xs font-semibold">Duty Hours Over Time</h2><p id="report-chart-description" class="mt-1 text-[10px] text-slate-500">Recorded hours by day.</p></div>
         <div id="attendance-hours-chart" class="executive-attendance-chart" role="list" aria-label="Duty hours over time"><p class="empty-state">Loading attendance trend...</p></div>
       </article>
       <article class="panel overflow-hidden">
-        <div class="panel-head"><h2 class="text-xs font-semibold">Committee participation</h2><p class="mt-1 text-[10px] text-slate-500">Entries, active officers, and duty hours.</p></div>
+        <div class="panel-head"><h2 class="text-xs font-semibold">Committee Participation</h2><p class="mt-1 text-[10px] text-slate-500">Entries, active officers, and duty hours.</p></div>
         <div id="attendance-committee-report" class="table-shell"><p class="empty-state">Loading committee report...</p></div>
       </article>
     </div>
     <article class="panel overflow-hidden">
-      <div class="panel-head"><h2 class="text-xs font-semibold">Top events by duty hours</h2><p class="mt-1 text-[10px] text-slate-500">Highest activity in the selected reporting period.</p></div>
+      <div class="panel-head"><h2 class="text-xs font-semibold">Top Events By Duty Hours</h2><p class="mt-1 text-[10px] text-slate-500">Highest activity in the selected reporting period.</p></div>
       <div id="attendance-event-report" class="table-shell"><p class="empty-state">Loading event report...</p></div>
     </article>
     <article class="panel overflow-hidden">
       <div class="panel-head flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div><h2 class="text-xs font-semibold">Export event attendance</h2><p class="mt-1 text-[10px] text-slate-500">Download up to 100 latest matching records as a CSV for Excel or Google Sheets.</p></div>
+        <div><h2 class="text-xs font-semibold">Export Event Attendance</h2><p class="mt-1 text-[10px] text-slate-500">Download up to 100 latest matching records as a CSV for Excel or Google Sheets.</p></div>
         <button id="attendance-export" type="button" class="action-button is-warm" disabled><i class="fa-solid fa-file-export" aria-hidden="true"></i>Download CSV report</button>
       </div>
       <div class="panel-head">

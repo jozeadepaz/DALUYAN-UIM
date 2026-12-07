@@ -18,6 +18,7 @@ daluyan_session_start();
   <link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="<?= base_url('assets/css/brand.css') ?>">
+  <script src="<?= base_url('assets/js/page-buffer.js') ?>"></script>
 
   <style>
     :root {
@@ -198,12 +199,6 @@ daluyan_session_start();
     .hero-lead { margin: 1.25rem auto 0; font-size: .9rem; font-weight: 300; line-height: 1.85; color: #cbd5e1; }
     .hero-lead strong { font-weight: 500; color: #fff; }
     .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .7rem; margin-top: 1.8rem; }
-    /* ---------- Ticker ---------- */
-    .ticker { position: relative; overflow: hidden; border-block: 1px solid var(--line-soft); background: rgba(11, 19, 34, .55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-    .ticker-track { display: flex; width: max-content; animation: slide 40s linear infinite; }
-    .ticker-track span { display: inline-flex; align-items: center; gap: 1.3rem; padding: .55rem 1.3rem; font-family: var(--sans); font-size: .6rem; letter-spacing: .16em; text-transform: uppercase; color: #cbd5e1; white-space: nowrap; }
-    .ticker-track span::after { content: '◆'; color: var(--brand-orange); font-size: .5rem; letter-spacing: 0; }
-    @keyframes slide { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
     /* ---------- Sections ---------- */
     .section { padding: clamp(2.6rem, 6vw, 4.4rem) 0; position: relative; }
@@ -400,7 +395,6 @@ daluyan_session_start();
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-      .ticker-track { animation: none; }
     }
   </style>
 </head>
@@ -482,25 +476,13 @@ daluyan_session_start();
       </div>
     </section>
 
-    <!-- TICKER -->
-    <div class="ticker" aria-hidden="true">
-      <div class="ticker-track">
-        <span>Puso, Dedikasyon, at Talino</span>
-        <span>Leading Innovations · Transforming Lives · Building the Nation</span>
-        <span>Supreme Student Council · ARASOF-Nasugbu</span>
-        <span>Puso, Dedikasyon, at Talino</span>
-        <span>Leading Innovations · Transforming Lives · Building the Nation</span>
-        <span>Supreme Student Council · ARASOF-Nasugbu</span>
-      </div>
-    </div>
-
     <!-- LEADERSHIP -->
     <section class="section" id="leadership">
       <div class="wrap">
         <div class="section-head">
           <div>
             <span class="eyebrow">Executive guidance</span>
-            <h2>Council leadership &amp; adviser</h2>
+            <h2>Council Leadership &amp; Adviser</h2>
             <p>Guiding the Supreme Student Council toward innovation, integrity, and student welfare.</p>
           </div>
         </div>
@@ -520,7 +502,7 @@ daluyan_session_start();
         <div class="section-head">
           <div>
             <span class="eyebrow">Council governance</span>
-            <h2>Committee register</h2>
+            <h2>Committee Register</h2>
             <p>Every officer, committee, and official G-Suite contact in one searchable register.</p>
           </div>
           <div class="section-meta">Directory total<b id="directory-count">Loading…</b></div>
@@ -545,7 +527,7 @@ daluyan_session_start();
           <ul class="register" id="directory-list" aria-live="polite"></ul>
 
           <div class="dir-empty" id="directory-empty">
-            <h3>No officers found</h3>
+            <h3>No Officers Found</h3>
             <p>Try another name, committee, or email — or reset the filters.</p>
             <button type="button" class="btn btn-glass" id="reset-filters">Reset filters</button>
           </div>
@@ -694,9 +676,14 @@ daluyan_session_start();
     }
 
     function renderDirectoryTabs() {
+      // The adviser already leads the leadership section, so the tab strip only
+      // lists committees, with the executive board directly after "All".
       const categories = [...new Set(councilDatabase.flatMap(categoriesOf))]
+        .filter((category) => category !== 'Adviser')
         .sort((left, right) => left.localeCompare(right));
-      const tabCategories = ['all', ...categories];
+      const tabCategories = ['all'];
+      if (categories.includes('Executives')) tabCategories.push('Executives');
+      tabCategories.push(...categories.filter((category) => category !== 'Executives'));
       if (!tabCategories.includes(activeCategory)) activeCategory = 'all';
       tabsEl.innerHTML = tabCategories.map((category) => {
         const label = category === 'all' ? 'All' : category;
