@@ -12,3 +12,6 @@
 /writable/uploads/*
 /writable/debugbar/*
 !/writable/**/.gitkeep
+
+# Local tooling installers — far above GitHub's 100 MB per-file limit.
+/QoderIDESetup*.exe
