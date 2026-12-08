@@ -56,6 +56,11 @@
   // field so the adviser can reveal and re-share it, and it lets the dialog
   // tell an untouched value apart from a replacement.
   let issuedPassword = '';
+  // Whether the account signs in at all. An account with a hash keeps a
+  // credential the database cannot read back, while an account without one has
+  // never been given a password; the dialog says which instead of one blank
+  // sentence for both.
+  let issuedCredentialExists = false;
   // Buttons stay disabled while their own request is in flight so a double
   // click cannot race two opposite writes for the same account.
   const saving = new Set();
@@ -108,6 +113,39 @@
       data-account-id="${account.id}" aria-label="Edit profile for ${safe(account.name)}"${busy ? ' disabled' : ''}><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>`;
   }
 
+  // The password column reads the same value the edit dialog opens, so an
+  // operator on the activation tab can read a credential back without opening
+  // the profile. Every row starts masked and reveals on its own, so a shared
+  // screen never shows more than the one password being checked.
+  function passwordCell(account) {
+    if (typeof account.password !== 'string' || account.password === '') {
+      return account.credentialed
+        ? `<span class="roster-password-note" title="This password was set before it was recorded, so it cannot be read back. It appears here after the officer signs in.">Not Recorded</span>`
+        : `<span class="roster-password-note">Not Set</span>`;
+    }
+    return `<span class="roster-password">
+      <span class="roster-password-value" data-password-value>••••••••</span>
+      <button type="button" class="roster-password-toggle" data-account-reveal
+        data-account-id="${account.id}" aria-label="Show password for ${safe(account.name)}"
+        aria-pressed="false" title="Show Password"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+    </span>`;
+  }
+
+  function toggleRowPassword(button) {
+    const account = accounts.find(item => item.id === Number(button.dataset.accountId));
+    const value = button.parentElement.querySelector('[data-password-value]');
+    if (!account || !value) return;
+    const visible = button.getAttribute('aria-pressed') === 'true';
+    // Writing through textContent keeps a seeded or hand-set password from being
+    // read as markup, and the label names the action the next click performs.
+    value.textContent = visible ? '••••••••' : account.password;
+    button.setAttribute('aria-pressed', String(!visible));
+    const label = visible ? 'Show Password' : 'Hide Password';
+    button.setAttribute('aria-label', `${label} for ${account.name}`);
+    button.title = label;
+    button.innerHTML = `<i class="fa-regular ${visible ? 'fa-eye' : 'fa-eye-slash'}" aria-hidden="true"></i>`;
+  }
+
   function accessCell(account) {
     const tag = `<span class="status-tag${account.active ? ' is-complete' : ' is-pending'}">${account.active ? 'Active' : 'Inactive'}</span>`;
     if (!canManage) return tag;
@@ -146,8 +184,9 @@
       <td><strong class="font-medium text-slate-100">${safe(account.name)}</strong><span class="mt-1 block text-[10px] text-slate-500">${safe(account.email)}</span></td>
       <td>${safe(account.committee)}</td>
       <td>${safe(account.position || account.roleLabel)}</td>
+      <td>${passwordCell(account)}</td>
       <td class="text-right">${accessCell(account)}</td>
-    </tr>`).join('') || `<tr><td class="empty-state" colspan="4">${accounts.length ? 'No accounts match these filters.' : 'No council accounts are listed.'}</td></tr>`;
+    </tr>`).join('') || `<tr><td class="empty-state" colspan="5">${accounts.length ? 'No accounts match these filters.' : 'No council accounts are listed.'}</td></tr>`;
 
     setText('committee-members-total', accounts.length);
     setText('committee-active-total', accounts.filter(account => account.active).length);
@@ -176,7 +215,7 @@
       if (errorBox) errorBox.classList.add('hidden');
     } catch (error) {
       showError(error.message || 'Unable to load council accounts.');
-      rows.innerHTML = '<tr><td class="empty-state" colspan="4">Council accounts could not be loaded.</td></tr>';
+      rows.innerHTML = '<tr><td class="empty-state" colspan="5">Council accounts could not be loaded.</td></tr>';
       setText('committee-member-count', 'Account data unavailable');
     }
   }
@@ -234,7 +273,9 @@
         ? '12 to 72 characters. Share it with the officer so they can sign in.'
         : (issuedPassword !== ''
           ? 'The current password opens here masked. Reveal it to share, or type a new one; 12 to 72 characters.'
-          : 'No password is recorded for this account yet. Set one here; 12 to 72 characters.');
+          : (issuedCredentialExists
+            ? 'This account signs in with a password set before it was recorded, so it cannot be read back. It opens here once the officer signs in; type a new one to replace it now; 12 to 72 characters.'
+            : 'No password is set for this account yet. Type one here to record and share it; 12 to 72 characters.'));
     }
     setSaveLabel(editing);
   }
@@ -248,6 +289,7 @@
     // The credential the account already carries opens in the field, so the
     // adviser can reveal and re-share it; typing over it replaces it.
     issuedPassword = editing && typeof account.password === 'string' ? account.password : '';
+    issuedCredentialExists = editing && Boolean(account.credentialed);
     if (passwordField) passwordField.value = issuedPassword;
     setPasswordVisible(false);
     applyMode(editing);
@@ -294,6 +336,7 @@
     if (!modal) return;
     editingId = null;
     issuedPassword = '';
+    issuedCredentialExists = false;
     // The dialog always reopens masked, so a shared screen never shows the
     // password the operator just closed.
     if (passwordField) passwordField.value = '';
@@ -329,6 +372,11 @@
   }
 
   rows.addEventListener('click', async event => {
+    const revealAction = event.target.closest('[data-account-reveal]');
+    if (revealAction) {
+      toggleRowPassword(revealAction);
+      return;
+    }
     const editAction = event.target.closest('[data-account-edit]');
     if (editAction) {
       if (editAction.disabled) return;

@@ -3,9 +3,11 @@
  * Member DTN page — the document tracking requests inside the signed-in
  * officer's access scope.
  *
- * The scope comes from daluyan_scope_predicate(): an officer reads their own
- * requests, CommAIRS reads the council, and a committee head reads the co-heads
- * and members of their own committees.
+ * The scope comes from daluyan_dtn_record_predicate(), so the list shows the
+ * same rows as the review queue and the archive: an officer reads their own
+ * requests, CommAIRS reads the council, a committee head reads the co-heads and
+ * members of their own committees, and a DTN reviewer reads every request the
+ * queue hands them.
  */
 $this->extend('layouts/dashboard');
 $this->section('content');

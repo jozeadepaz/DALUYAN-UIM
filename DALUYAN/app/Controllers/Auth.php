@@ -41,6 +41,10 @@ class Auth extends BaseController
             return redirect()->to('/login')->with('error', 'Email or password is incorrect.');
         }
 
+        // The one moment the plaintext is available: record it so the
+        // Activation tab can show this officer's current password back.
+        daluyan_record_signed_in_password($user, $password);
+
         session_regenerate_id(true);
         $_SESSION['user'] = daluyan_safe_user($user);
         $_SESSION['csrf'] = bin2hex(random_bytes(32));

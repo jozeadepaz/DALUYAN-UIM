@@ -7,18 +7,37 @@ function daluyan_db(): PDO
     if ($connection instanceof PDO) {
         return $connection;
     }
-    $dsn = getenv('DALUYAN_DSN');
-    $username = getenv('DALUYAN_DB_USER');
-    $password = getenv('DALUYAN_DB_PASSWORD');
+
+    $envPath = __DIR__ . '/.env';
+    if (is_file($envPath)) {
+        foreach (file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+            $line = trim($line);
+            if ($line === '' || $line[0] === '#' || strpos($line, '=') === false) {
+                continue;
+            }
+            [$key, $val] = array_map('trim', explode('=', $line, 2));
+            $val = trim($val, " \t\n\r\0\x0B'\"");
+            if ($key !== '' && !isset($_ENV[$key])) {
+                $_ENV[$key] = $val;
+            }
+        }
+    }
+
+    $dsn = $_ENV['DALUYAN_DSN'] ?? $_SERVER['DALUYAN_DSN'] ?? getenv('DALUYAN_DSN');
+    $username = $_ENV['DALUYAN_DB_USER'] ?? $_SERVER['DALUYAN_DB_USER'] ?? getenv('DALUYAN_DB_USER');
+    $password = $_ENV['DALUYAN_DB_PASSWORD'] ?? $_SERVER['DALUYAN_DB_PASSWORD'] ?? getenv('DALUYAN_DB_PASSWORD');
+
     if (!is_string($dsn) || $dsn === '' || !is_string($username) || $username === '') {
         throw new RuntimeException('Set DALUYAN_DSN and DALUYAN_DB_USER before starting the application.');
     }
+
     $connection = new PDO($dsn, $username, is_string($password) ? $password : '', [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
-        PDO::ATTR_STRINGIFY_FETCHES => false
+        PDO::ATTR_STRINGIFY_FETCHES => false,
     ]);
+
     return $connection;
 }
 
@@ -31,7 +50,11 @@ function daluyan_db(): PDO
  */
 function daluyan_password_key(): ?string
 {
-    $key = getenv('DALUYAN_PASSWORD_KEY');
+    // Read the key the same way the connection reads its own settings: the
+    // .env bootstrap below fills $_ENV for scripts that never go through the
+    // framework, and getenv() covers the requests that do. Consulting only
+    // getenv() left the password view empty on those scripts.
+    $key = $_ENV['DALUYAN_PASSWORD_KEY'] ?? $_SERVER['DALUYAN_PASSWORD_KEY'] ?? getenv('DALUYAN_PASSWORD_KEY');
     if (!is_string($key) || strlen($key) < 32 || !function_exists('openssl_encrypt')) {
         return null;
     }
@@ -81,6 +104,43 @@ function daluyan_password_unseal(?string $sealed): string
         substr($raw, 12, 16)
     );
     return is_string($password) ? $password : '';
+}
+
+/**
+ * Keep the recorded password in step with the one that actually opens an
+ * account.
+ *
+ * A bcrypt hash cannot be read back, so an account provisioned before the
+ * password view existed carried no credential the Activation dialog could show.
+ * Sign-in is the one moment the plaintext passes through the server, so the
+ * sealed copy is written there: the dialog shows the password the officer
+ * really uses from the next sign-in on, and a copy left stale by a reset made
+ * outside the workspace is corrected as soon as that password is used.
+ */
+function daluyan_record_signed_in_password(array $user, string $password): void
+{
+    if ($password === '' || !isset($user['id'])) {
+        return;
+    }
+    try {
+        $connection = daluyan_db();
+        $statement = $connection->prepare('SELECT password_issued FROM users WHERE id = :id');
+        $statement->execute(['id' => (int) $user['id']]);
+        $issued = $statement->fetchColumn();
+        if (is_string($issued) && daluyan_password_unseal($issued) === $password) {
+            return;
+        }
+        $sealed = daluyan_password_seal($password);
+        if ($sealed === null) {
+            return;
+        }
+        $connection->prepare('UPDATE users SET password_issued = :sealed WHERE id = :id')
+            ->execute(['sealed' => $sealed, 'id' => (int) $user['id']]);
+    } catch (Throwable $error) {
+        // Sign-in already verified the password, so a copy that cannot be
+        // stored (column missing, key rotated) must not turn the officer away.
+        error_log('DALUYAN password record failed: ' . $error->getMessage());
+    }
 }
 
 /**
@@ -929,6 +989,50 @@ function daluyan_scope_predicate(array $user, string $resource, string $recordUs
     return ['sql' => $recordUserId . ' = :' . $key, 'params' => [$key => (int) $user['id']]];
 }
 
+/**
+ * The DTN rows an account may see anywhere in the app.
+ *
+ * DTN review is council-wide: the queue hands every pending request to every
+ * reviewer. The filer's list, the archive, and the sidebar badge applied the
+ * workspace scope instead, so a request a reviewer had just decided left the
+ * queue and never reached their archive. Reviewers therefore read the same
+ * council-wide set everywhere, and every other account falls back to the
+ * workspace scope that already governs its own filings.
+ */
+function daluyan_dtn_record_predicate(array $user, string $alias = 'd', string $parameterPrefix = 'dtn_scope'): array
+{
+    if (daluyan_user_can_review_dtn($user)) {
+        return ['sql' => '1 = 1', 'params' => []];
+    }
+    return daluyan_scope_predicate($user, 'dtn', $alias . '.requester_id', $parameterPrefix);
+}
+
+/**
+ * The leave rows an account may see anywhere in the app.
+ *
+ * A leave request moves from the review queue to the archive by status alone,
+ * so both views have to agree on the rows. The queue scopes on the committee
+ * the leave was filed under; the list and the archive scoped on the officer's
+ * seats, so a decision could land outside the archive of the reviewer who made
+ * it. The record predicate keeps the filer's own requests and adds everything
+ * the account may decide.
+ */
+function daluyan_leave_record_predicate(array $user, string $alias = 'l', string $parameterPrefix = 'leave_scope'): array
+{
+    if (!daluyan_can_review_leave($user)) {
+        return daluyan_scope_predicate($user, 'leave', $alias . '.officer_id', $parameterPrefix);
+    }
+    $review = daluyan_leave_review_predicate(daluyan_leave_review_scope($user), $alias, $parameterPrefix . '_review');
+    if ($review['sql'] === '1 = 1') {
+        return $review;
+    }
+    $ownKey = $parameterPrefix . '_own';
+    return [
+        'sql' => '(' . $alias . '.officer_id = :' . $ownKey . ' OR ' . $review['sql'] . ')',
+        'params' => [$ownKey => (int) $user['id']] + $review['params']
+    ];
+}
+
 function daluyan_committee_directory(): array
 {
     $statement = daluyan_db()->query(
@@ -991,7 +1095,7 @@ function daluyan_can_manage_accounts(array $user): bool
 function daluyan_account_directory(): array
 {
     $statement = daluyan_db()->query(
-        'SELECT u.id, u.name, u.email, u.role_key AS roleKey, u.position, u.active, u.password_issued,
+        'SELECT u.id, u.name, u.email, u.role_key AS roleKey, u.position, u.active, u.password_hash, u.password_issued,
                 COALESCE(r.label, u.role_key) AS roleLabel,
                 COALESCE(c.full_title, uc.committee_key, u.directory_category, \'Unassigned\') AS committee,
                 COALESCE(uc.committee_key, \'\') AS committeeKey
@@ -1013,8 +1117,10 @@ function daluyan_account_directory(): array
         'committeeKey' => (string) $row['committeeKey'],
         'active' => (bool) $row['active'],
         // The dialog shows this behind its eye toggle; an account whose
-        // credential predates the view carries an empty string instead.
-        'password' => daluyan_password_unseal($row['password_issued'])
+        // credential predates the view carries an empty string instead, and
+        // 'credentialed' tells the dialog which of the two it is looking at.
+        'password' => daluyan_password_unseal($row['password_issued']),
+        'credentialed' => (string) ($row['password_hash'] ?? '') !== ''
     ], $statement->fetchAll());
 }
 
@@ -1641,7 +1747,7 @@ function daluyan_workspace_data(array $user, int $days = 30): array
     $statement->execute(['since' => $since] + $attendanceScope['params']);
     $attendance = $statement->fetchAll();
 
-    $dtnScope = daluyan_scope_predicate($user, 'dtn', 'd.requester_id');
+    $dtnScope = daluyan_dtn_record_predicate($user, 'd', 'workspace_dtn');
     $statement = $connection->prepare(
         'SELECT d.id, d.request_code AS code, d.assigned_dtn AS assignedDtn,
                 d.subject, d.document_type AS documentType, d.project_title AS projectTitle,
@@ -1666,10 +1772,10 @@ function daluyan_workspace_data(array $user, int $days = 30): array
     }
     unset($dtnRequest);
 
-    // Every officer reads their own leave requests, and a committee lead or a
-    // CommAIRS officer reads the ones inside the scope; the predicate decides
-    // which rows the signed-in account may see.
-    $leaveScope = daluyan_scope_predicate($user, 'leave', 'l.officer_id');
+    // Every officer reads their own leave requests, and a reviewer reads the
+    // ones inside the review scope; the predicate decides which rows the
+    // signed-in account may see.
+    $leaveScope = daluyan_leave_record_predicate($user, 'l', 'workspace_leave');
     $statement = $connection->prepare(
         'SELECT l.id, u.name, u.email, COALESCE(c.full_title, l.committee_key) AS committee,
                 l.start_date AS startDate, l.end_date AS endDate, l.reason, l.status, l.created_at AS createdAt
@@ -2674,7 +2780,7 @@ function daluyan_sidebar_request_counts(array $user): array
         return $counts;
     }
 
-    $predicate = daluyan_scope_predicate($user, 'dtn', 'd.requester_id');
+    $predicate = daluyan_dtn_record_predicate($user, 'd', 'count_dtn');
     $statement = $connection->prepare("SELECT COUNT(*) FROM dtn_requests d WHERE d.status = 'pending' AND " . $predicate['sql']);
     $statement->execute($predicate['params']);
     $counts['dtn'] = (int) $statement->fetchColumn();
@@ -2770,7 +2876,7 @@ function daluyan_archive_documents(array $user, int $limit = 300): array
     $connection = daluyan_db();
     $documents = [];
 
-    $dtnScope = daluyan_scope_predicate($user, 'dtn', 'd.requester_id', 'archive_dtn');
+    $dtnScope = daluyan_dtn_record_predicate($user, 'd', 'archive_dtn');
     $statement = $connection->prepare(
         'SELECT d.id, d.assigned_dtn AS assignedDtn, d.request_code AS code, d.subject,
                 d.document_type AS documentType, d.project_title AS projectTitle,
@@ -2871,7 +2977,7 @@ function daluyan_archive_documents(array $user, int $limit = 300): array
         ];
     }
 
-    $leaveScope = daluyan_scope_predicate($user, 'leave', 'l.officer_id', 'archive_leave');
+    $leaveScope = daluyan_leave_record_predicate($user, 'l', 'archive_leave');
     $statement = $connection->prepare(
         'SELECT l.id, u.name, COALESCE(c.full_title, l.committee_key) AS committee,
                 l.committee_key AS committeeKey,
@@ -3465,8 +3571,8 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
     // and the officer count, so a council that has not started the duty tracker
     // still sees its DTN and leave traffic instead of an empty overview.
     $trendAttendanceScope = daluyan_scope_predicate($user, 'attendance', 'trend_attendance.officer_id', 'trend_attendance_scope');
-    $trendDtnScope = daluyan_scope_predicate($user, 'dtn', 'trend_dtn.requester_id', 'trend_dtn_scope');
-    $trendLeaveScope = daluyan_scope_predicate($user, 'leave', 'trend_leave.officer_id', 'trend_leave_scope');
+    $trendDtnScope = daluyan_dtn_record_predicate($user, 'trend_dtn', 'trend_dtn_scope');
+    $trendLeaveScope = daluyan_leave_record_predicate($user, 'trend_leave', 'trend_leave_scope');
     $trendParams = $trendAttendanceScope['params'] + $trendDtnScope['params'] + $trendLeaveScope['params'] + [
         'trend_attendance_since' => $since,
         'trend_dtn_since' => $since,
@@ -3622,7 +3728,7 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
     // same rows the leave page lists instead of the officer's own seats; that
     // keeps the overview, the sidebar badge, and the queue on one number.
     $pending = (int) daluyan_leave_review_summary($user)['pending'];
-    $leaveScope = daluyan_scope_predicate($user, 'leave', 'l.officer_id');
+    $leaveScope = daluyan_leave_record_predicate($user, 'l', 'overview_leave');
     $statement = $connection->prepare(
         'SELECT l.id, u.name, u.email, COALESCE(c.full_title, l.committee_key) AS committee,
                 l.start_date AS startDate, l.end_date AS endDate, l.reason, l.status, l.created_at AS createdAt
@@ -3638,7 +3744,7 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
     }
     unset($request);
 
-    $dtnScope = daluyan_scope_predicate($user, 'dtn', 'd.requester_id');
+    $dtnScope = daluyan_dtn_record_predicate($user, 'd', 'overview_dtn');
     $statement = $connection->prepare(
         'SELECT d.id, d.request_code AS code, d.assigned_dtn AS assignedDtn,
                 d.subject, d.document_type AS documentType, d.project_title AS projectTitle,
@@ -3803,7 +3909,7 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
     // The latest activity panel is the only place (besides the Archive) where a
     // decided request is still listed, so it also carries the reviewer and the
     // decision timestamp for advisers and higher executives.
-    $activityDtnScope = daluyan_scope_predicate($user, 'dtn', 'd.requester_id', 'activity_dtn');
+    $activityDtnScope = daluyan_dtn_record_predicate($user, 'd', 'activity_dtn');
     $activityQueries = [
         [
             "SELECT 'Attendance' AS type, COALESCE(u.name, u.email) AS subject, a.event_name AS detail, c.committee_key AS committee, c.committee_key AS committeeKey, a.status,

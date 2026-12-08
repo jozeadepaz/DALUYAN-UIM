@@ -86,7 +86,7 @@ $canManageCommAirs = daluyan_user_has_assignment($user, 'CommAIRS');
     <h2 id="duty-event-modal-title" class="text-sm font-semibold">Which Events Are You On Duty For?</h2>
     <p class="muted">Several events are running at the same time. Tick every event you are assigned to for this shift.</p>
     <div id="duty-event-options" class="grid gap-2"></div>
-    <p id="duty-event-modal-error" class="text-[11px] text-rose-300" role="alert"></p>
+    <p id="duty-event-modal-error" class="text-[11px] text-rose-300" role="alert" hidden></p>
     <div class="flex justify-end gap-2">
       <button type="button" class="action-button" data-close-duty-modal>Cancel</button>
       <button id="duty-event-confirm" type="button" class="action-button is-warm">Record Time In</button>
@@ -126,6 +126,14 @@ $canManageCommAirs = daluyan_user_has_assignment($user, 'CommAIRS');
   const dutyForm = document.getElementById('duty-form');
   const clockState = { state: null };
   const dutyEventModal = document.getElementById('duty-event-modal');
+  const dutyEventOptions = document.getElementById('duty-event-options');
+  const dutyEventError = document.getElementById('duty-event-modal-error');
+
+  // The error line only holds space while it carries a message.
+  function setDutyEventError(message) {
+    dutyEventError.textContent = message;
+    dutyEventError.hidden = !message;
+  }
 
   // Event windows come back as HH:MM, so only the display format is built here.
   function clockLabel(value) {
@@ -167,14 +175,14 @@ $canManageCommAirs = daluyan_user_has_assignment($user, 'CommAIRS');
 
   function openDutyEventPicker() {
     if (!clockState.state) return;
-    document.getElementById('duty-event-options').innerHTML = clockState.state.activeEvents.map(event => `
+    dutyEventOptions.innerHTML = clockState.state.activeEvents.map(event => `
       <label class="flex gap-2 rounded-lg border border-white/10 bg-white/[.03] p-3 text-xs">
         <input type="checkbox" name="dutyEvent" value="${Number(event.id)}" class="mt-1 accent-brandCyan">
         <span><strong class="block">${escapeHtml(event.name)}</strong><span class="text-[10px] text-slate-500">${escapeHtml(eventWindowText(event))} · ${escapeHtml(event.venue)}</span></span>
       </label>`).join('');
-    document.getElementById('duty-event-modal-error').textContent = '';
+    setDutyEventError('');
     dutyEventModal.hidden = false;
-    dutyEventModal.querySelector('input[name="dutyEvent"]')?.focus();
+    dutyEventOptions.querySelector('input[name="dutyEvent"]')?.focus();
   }
 
   function closeDutyEventPicker() {
@@ -216,14 +224,18 @@ $canManageCommAirs = daluyan_user_has_assignment($user, 'CommAIRS');
   });
 
   document.getElementById('duty-event-confirm').addEventListener('click', () => {
-    const picked = [...dutyEventModal.querySelectorAll('input[name="dutyEvent"]:checked')].map(input => Number(input.value));
+    const picked = [...dutyEventOptions.querySelectorAll('input[name="dutyEvent"]:checked')].map(input => Number(input.value));
     if (!picked.length) {
-      document.getElementById('duty-event-modal-error').textContent = 'Tick at least one event.';
+      setDutyEventError('Tick at least one event.');
       return;
     }
     closeDutyEventPicker();
     sendDutyPunch('check_in', picked);
   });
+
+  // Ticking an event answers the error, so the line clears as soon as the
+  // officer acts on it.
+  dutyEventOptions.addEventListener('change', () => setDutyEventError(''));
 
   dutyEventModal.querySelectorAll('[data-close-duty-modal]').forEach(button => button.addEventListener('click', closeDutyEventPicker));
   dutyEventModal.addEventListener('click', event => {

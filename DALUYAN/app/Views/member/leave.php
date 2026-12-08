@@ -3,9 +3,11 @@
  * Member leave page — the leave of absence requests inside the signed-in
  * officer's access scope, plus the CommAIRS filing form.
  *
- * The scope comes from daluyan_scope_predicate(): an officer reads their own
- * leave, and a committee head reads the co-heads and members of their own
- * committees without the executives' leave.
+ * The scope comes from daluyan_leave_record_predicate(), so the list carries
+ * the same rows as the review queue and the archive: an officer reads their own
+ * leave, a committee head reads the co-heads and members of their own
+ * committees without the executives' leave, and a reviewer also reads every
+ * request they may decide.
  */
 $this->extend('layouts/dashboard');
 $this->section('content');

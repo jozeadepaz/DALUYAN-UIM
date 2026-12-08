@@ -42,6 +42,15 @@ foreach (daluyan_committee_options() as $committee) {
   .account-edit { margin-left: .5rem; border-color: rgba(85,207,245,.35); background: rgba(85,207,245,.08); color: #7dd3fc; }
   .account-edit:hover { border-color: rgba(85,207,245,.55); background: rgba(85,207,245,.14); color: #bae6fd; }
   .account-edit:disabled { cursor: not-allowed; opacity: .55; }
+  /* The roster reads the same credential the edit dialog opens, so the operator
+     never has to open a profile just to read a password back. Each row reveals
+     on its own and starts masked. */
+  .roster-password { display: inline-flex; align-items: center; gap: .35rem; }
+  .roster-password-value { max-width: 13rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .72rem; line-height: 1.35; color: #a9b8cc; word-break: break-all; }
+  .roster-password-note { font-size: .68rem; color: #8b9ab0; }
+  .roster-password-toggle { display: inline-flex; align-items: center; justify-content: center; width: 1.8rem; height: 1.8rem; padding: 0; border: 0; border-radius: .45rem; background: transparent; color: #a9b8cc; font-size: .8rem; cursor: pointer; transition: color .2s ease, background-color .2s ease; }
+  .roster-password-toggle:hover, .roster-password-toggle:focus-visible { background: rgba(255,255,255,.08); color: #e2e8f0; }
+  .roster-password-toggle[aria-pressed="true"] { color: #55CFF5; }
   .activation-feedback { margin: 0 1rem 1rem; border-radius: .7rem; padding: .55rem .8rem; font-size: .74rem; }
   .activation-feedback.is-success { border: 1px solid rgba(52,211,153,.25); background: rgba(52,211,153,.08); color: #86efac; }
   .activation-feedback.is-error { border: 1px solid rgba(244,63,94,.3); background: rgba(244,63,94,.08); color: #fda4af; }
@@ -94,8 +103,8 @@ foreach (daluyan_committee_options() as $committee) {
     <div id="account-feedback" class="activation-feedback hidden" role="status" aria-live="polite"></div>
     <div class="table-shell">
       <table>
-        <thead><tr><th>Member</th><th>Committee</th><th>Position</th><th class="text-right">Access</th></tr></thead>
-        <tbody id="committee-member-rows"><tr><td class="empty-state" colspan="4">Loading council accounts...</td></tr></tbody>
+        <thead><tr><th>Member</th><th>Committee</th><th>Position</th><th>Password</th><th class="text-right">Access</th></tr></thead>
+        <tbody id="committee-member-rows"><tr><td class="empty-state" colspan="5">Loading council accounts...</td></tr></tbody>
       </table>
     </div>
     <div id="committee-member-count" class="border-t border-white/5 px-5 py-3 text-[10px] text-slate-500">Loading council accounts...</div>
