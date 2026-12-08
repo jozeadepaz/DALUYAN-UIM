@@ -165,7 +165,7 @@ class Api extends BaseController
                     d.requestor_classification AS classification, d.requestor_position AS position,
                     COALESCE(d.committee_key, d.requestor_classification) AS committee,
                     d.requester_email AS requesterEmail, d.status, d.remarks,
-                    d.confirmation_sent_at AS confirmationSentAt, d.release_sent_at AS releaseSentAt,
+                    d.release_sent_at AS releaseSentAt,
                     d.rejection_sent_at AS rejectionSentAt,
                     d.created_at AS createdAt
              FROM dtn_requests d
@@ -291,11 +291,10 @@ class Api extends BaseController
         if ($reviewer === null) {
             return $this->jsonError('Authentication required.', 401);
         }
-        // Advisers and higher executives review council-wide; executives review
-        // the committees they are assigned to. The row scope is enforced again
-        // when the entry is loaded, so both permissions are honoured here.
-        if (!daluyan_user_can($reviewer, 'attendance.approve')
-            && !daluyan_user_can($reviewer, 'attendance.approve_committee')) {
+        // Advisers, higher executives, the Secretariat, and CommAIRS hold the
+        // duty review seat; executives decide the committees they sit on. The
+        // row scope is enforced again when the entry is loaded.
+        if (!daluyan_can_review_attendance($reviewer)) {
             return $this->jsonError('You do not have permission to review attendance entries.', 403);
         }
 
@@ -454,7 +453,7 @@ class Api extends BaseController
 
         $requestId = filter_var($body['id'] ?? null, FILTER_VALIDATE_INT);
         $type      = (string) ($body['type'] ?? '');
-        if (!is_int($requestId) || $requestId < 1 || !in_array($type, ['confirmation', 'release', 'rejection'], true)) {
+        if (!is_int($requestId) || $requestId < 1 || !in_array($type, ['release', 'rejection'], true)) {
             return $this->jsonError('DTN notification details are invalid.', 422);
         }
         try {
@@ -523,6 +522,37 @@ class Api extends BaseController
         }
         try {
             $account = daluyan_create_account($actor, $body);
+        } catch (\DomainException $error) {
+            return $this->jsonError($error->getMessage(), 422);
+        }
+
+        return $this->json(['account' => $account]);
+    }
+
+    public function accountUpdate(): ResponseInterface
+    {
+        if (!$this->verifyCsrf()) {
+            return $this->jsonError('Invalid CSRF token.', 403);
+        }
+        $body = $this->readJsonBody();
+        if ($body instanceof ResponseInterface) {
+            return $body;
+        }
+
+        $actor = daluyan_current_user();
+        if ($actor === null) {
+            return $this->jsonError('Authentication required.', 401);
+        }
+        if (!daluyan_can_manage_accounts($actor)) {
+            return $this->jsonError('Only the adviser and the higher executives may edit accounts.', 403);
+        }
+
+        $accountId = filter_var($body['id'] ?? null, FILTER_VALIDATE_INT);
+        if (!is_int($accountId) || $accountId < 1) {
+            return $this->jsonError('Select a council account to edit.', 422);
+        }
+        try {
+            $account = daluyan_update_account($actor, $accountId, $body);
         } catch (\DomainException $error) {
             return $this->jsonError($error->getMessage(), 422);
         }
@@ -731,8 +761,7 @@ class Api extends BaseController
         }
 
         try {
-            $result                      = daluyan_create_dtn_request($user, compact('requestorName', 'classification', 'position', 'projectTitle', 'purpose') + ['documentTypes' => $selectedTypes]);
-            $result['confirmationSent']  = daluyan_send_dtn_notification($result['id'], 'confirmation');
+            $result = daluyan_create_dtn_request($user, compact('requestorName', 'classification', 'position', 'projectTitle', 'purpose') + ['documentTypes' => $selectedTypes]);
         } catch (\DomainException $error) {
             return $this->jsonError($error->getMessage(), 422);
         }

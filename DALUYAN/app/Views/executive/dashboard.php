@@ -56,11 +56,11 @@ $canReviewFunds = daluyan_can_review_fund_requests($user);
   <div class="flex flex-wrap gap-3 px-4 py-4">
     <?php if ($canImportMechanisms): ?>
     <button type="button" data-mechanism-import="dtn" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import DTN Excel</button>
-    <button type="button" data-mechanism-import="duty" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</button>
-    <button type="button" data-mechanism-import="leave" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import leave Excel</button>
+    <button type="button" data-mechanism-import="duty" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Duty Excel</button>
+    <button type="button" data-mechanism-import="leave" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Leave Excel</button>
     <?php endif ?>
     <?php if ($canReviewFunds): ?>
-    <button type="button" data-mechanism-import="fund" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import fund Excel</button>
+    <button type="button" data-mechanism-import="fund" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Fund Excel</button>
     <?php endif ?>
   </div>
   <?php endif ?>
@@ -122,7 +122,7 @@ $canReviewFunds = daluyan_can_review_fund_requests($user);
     <div class="panel-head"><h2 class="text-sm font-semibold">Review Queue</h2><p class="mt-1 text-[11px] text-slate-500">Items requiring administrator attention.</p></div>
     <div class="space-y-2 p-4">
       <a href="<?= base_url('executive/dtn') ?>" class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 transition hover:border-brandCyan/25 hover:bg-white/[.05]">
-        <span class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-brandCyan/10 text-brandCyan"><i class="fa-solid fa-hashtag" aria-hidden="true"></i></span><span><strong class="block text-xs font-medium">Document Tracking Number Requests</strong><span class="text-[10px] text-slate-500">Pending document requests</span></span></span>
+        <span class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-brandCyan/10 text-brandCyan"><i class="fa-solid fa-hashtag" aria-hidden="true"></i></span><span><strong class="block text-xs font-medium">DTN Requests</strong><span class="text-[10px] text-slate-500">Pending document requests</span></span></span>
         <span id="review-dtn-count" class="dashboard-sidebar-count">--</span>
       </a>
       <a href="<?= base_url('executive/attendance') ?>" class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[.025] p-4 transition hover:border-brandOrange/25 hover:bg-white/[.05]">
@@ -290,7 +290,7 @@ $canReviewFunds = daluyan_can_review_fund_requests($user);
       <td>${window.execDashboardEscape(item.subject)}</td>
       <td>${window.execDashboardEscape(item.detail)}</td>
       <td>${window.execDashboardEscape(item.committee || '—')}</td>
-      <td><span class="status-tag">${window.execDashboardEscape(item.status.replaceAll('_', ' '))}</span></td>
+      <td><span class="status-tag">${window.execDashboardStartCase(item.status)}</span></td>
       ${showApprover ? `<td class="whitespace-nowrap"><span class="block">${window.execDashboardEscape(item.reviewer || '—')}</span><span class="mt-1 block text-[10px] text-slate-500">${item.decidedAt ? window.execDashboardDate(item.decidedAt) : '—'}</span></td>` : ''}
       <td class="whitespace-nowrap">${window.execDashboardDate(item.createdAt)}</td>
     </tr>`).join('');

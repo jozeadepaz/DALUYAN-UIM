@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\HTTP\ResponseInterface;
 use PDO;
 use RuntimeException;
@@ -237,6 +238,57 @@ class FundRequests extends BaseController
         ]);
     }
 
+    /**
+     * The Fund Requests tab of the member workspace.
+     *
+     * Every officer reaches this page: it lists the requests they filed
+     * themselves, with their own status, decision remarks, and attachments. What
+     * changes with access is what else the tab offers — CommFIMA, the finance
+     * offices, and the oversight keep the review queue one click away.
+     */
+    public function myRequests(): string|ResponseInterface|RedirectResponse
+    {
+        $db = $this->db();
+        $user = $this->user();
+        // The review seats own the executive shell, where the queue already
+        // lists their own filings, so the member tab is not drawn for them.
+        if (daluyan_is_executive_workspace_user($user)) {
+            return redirect()->to('/executive/fund-requests');
+        }
+        $statement = $db->prepare(
+            'SELECT id, request_code, event_name, complete_event_name, project_head_name, project_head_position,
+                    total_amount, status, review_remarks, reviewed_at, created_at
+             FROM fund_requests WHERE submitter_id = :user_id
+             ORDER BY created_at DESC, id DESC LIMIT 100'
+        );
+        $statement->execute(['user_id' => (int) $user['id']]);
+        $requests = $statement->fetchAll(PDO::FETCH_ASSOC);
+
+        $counts = ['pending' => 0, 'released' => 0, 'rejected' => 0];
+        $totalAmount = 0.0;
+        foreach ($requests as $request) {
+            $status = (string) $request['status'];
+            if (isset($counts[$status])) {
+                $counts[$status]++;
+            }
+            $totalAmount += (float) $request['total_amount'];
+        }
+
+        $canReview = $this->mayReview($user);
+        $queueCount = 0;
+        if ($canReview) {
+            $queueCount = (int) $db->query("SELECT COUNT(*) FROM fund_requests WHERE status = 'pending'")->fetchColumn();
+        }
+
+        return view('member/fund_requests', [
+            'user' => $user, 'requests' => $requests,
+            'counts' => $counts, 'totalAmount' => $totalAmount,
+            'canReview' => $canReview, 'queueCount' => $queueCount,
+            'activePage' => 'fund', 'title' => 'Fund Requests', 'headerTitle' => 'Fund Requests / My Dashboard',
+            'csrfToken' => htmlspecialchars((string) ($_SESSION['csrf'] ?? ''), ENT_QUOTES, 'UTF-8'),
+        ]);
+    }
+
     public function review(int $id): ResponseInterface
     {
         try {
@@ -314,38 +366,56 @@ class FundRequests extends BaseController
         return redirect()->back()->with($sent ? 'message' : 'error', $sent ? 'Confirmation email sent.' : 'Confirmation email could not be sent.');
     }
 
-    public function summary(int $id): ResponseInterface
+    /**
+     * A request may be opened by the officer who filed it, or by a reviewer.
+     *
+     * The member workspace is behind the `auth` filter, not the executive one,
+     * so the ownership rule has to hold here on its own.
+     */
+    private function canOpenRequest(array $request, array $user, bool $reviewerSeat): bool
+    {
+        if ((int) $request['submitter_id'] === (int) $user['id']) {
+            return true;
+        }
+        return $reviewerSeat && $this->mayReview($user);
+    }
+
+    private function serveSummary(int $id, bool $reviewerSeat): ResponseInterface
     {
         $db = $this->db();
         $user = $this->user();
-        if (!$this->mayReview($user)) {
-            return $this->response->setStatusCode(403)->setBody('CommFIMA access is required.');
-        }
         $statement = $db->prepare('SELECT * FROM fund_requests WHERE id = :id');
         $statement->execute(['id' => $id]);
         $request = $statement->fetch(PDO::FETCH_ASSOC);
         if (!is_array($request)) {
             return $this->response->setStatusCode(404)->setBody('Fund request not found.');
         }
+        if (!$this->canOpenRequest($request, $user, $reviewerSeat)) {
+            return $this->response->setStatusCode(403)->setBody('CommFIMA access is required.');
+        }
         return $this->response->setHeader('Content-Type', 'text/html; charset=UTF-8')
             ->setHeader('Content-Disposition', 'inline; filename="' . $request['request_code'] . '-summary.html"')
             ->setBody(view('pages/fund_summary', ['request' => $request]));
     }
 
-    public function file(int $id, string $kind): ResponseInterface
+    private function serveFile(int $id, string $kind, bool $reviewerSeat): ResponseInterface
     {
         $db = $this->db();
         $user = $this->user();
-        if (!$this->mayReview($user)) {
-            return $this->response->setStatusCode(403)->setBody('CommFIMA access is required.');
-        }
         $column = $kind === 'resolution' ? 'resolution_file' : ($kind === 'signature' ? 'esignature_file' : null);
         if ($column === null) {
             return $this->response->setStatusCode(404)->setBody('File not found.');
         }
-        $statement = $db->prepare("SELECT {$column} AS filename FROM fund_requests WHERE id = :id");
+        $statement = $db->prepare("SELECT {$column} AS filename, submitter_id FROM fund_requests WHERE id = :id");
         $statement->execute(['id' => $id]);
-        $filename = $statement->fetchColumn();
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            return $this->response->setStatusCode(404)->setBody('File not found.');
+        }
+        if (!$this->canOpenRequest($row, $user, $reviewerSeat)) {
+            return $this->response->setStatusCode(403)->setBody('CommFIMA access is required.');
+        }
+        $filename = $row['filename'];
         if (!is_string($filename) || $filename === '') {
             return $this->response->setStatusCode(404)->setBody('File not found.');
         }
@@ -354,5 +424,33 @@ class FundRequests extends BaseController
             return $this->response->setStatusCode(404)->setBody('File not found.');
         }
         return $this->response->download($path, null, true);
+    }
+
+    /** Printed summary of a request, as reached from the review queue. */
+    public function summary(int $id): ResponseInterface
+    {
+        return $this->serveSummary($id, true);
+    }
+
+    /** One attachment of a request, as reached from the review queue. */
+    public function file(int $id, string $kind): ResponseInterface
+    {
+        return $this->serveFile($id, $kind, true);
+    }
+
+    /**
+     * The same documents, reached from the officer's own Fund Requests tab.
+     *
+     * These sit under my-dashboard so the executive filter does not turn an
+     * officer away from their own filing; only the submitter gets through.
+     */
+    public function mySummary(int $id): ResponseInterface
+    {
+        return $this->serveSummary($id, false);
+    }
+
+    public function myFile(int $id, string $kind): ResponseInterface
+    {
+        return $this->serveFile($id, $kind, false);
     }
 }

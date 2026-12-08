@@ -13,10 +13,10 @@ $canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
       <h1>Attendance <span class="grad-brand">Records</span></h1>
     </div>
     <div class="flex flex-wrap gap-2">
-      <button type="button" data-duty-punch="check_in" class="action-button is-warm"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>Time in</button>
-      <button type="button" data-duty-punch="check_out" class="action-button"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Time out</button>
+      <button type="button" data-duty-punch="check_in" class="action-button is-warm"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>Time In</button>
+      <button type="button" data-duty-punch="check_out" class="action-button"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Time Out</button>
       <?php if ($canImportMechanisms): ?>
-      <button type="button" data-mechanism-import="duty" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</button>
+      <button type="button" data-mechanism-import="duty" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Duty Excel</button>
       <?php endif ?>
     </div>
   </section>

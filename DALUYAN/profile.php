@@ -71,7 +71,7 @@ $noticeError = session()->getFlashdata('error');
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#060a12">
+  <meta name="theme-color" content="#101a2b">
   <title>My Profile | DALUYAN SSC-UIM</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -85,12 +85,12 @@ $noticeError = session()->getFlashdata('error');
       --teal: #0088B3;
       --orange: #FF6F32;
       --amber: #EEA61C;
-      --base: #060a12;
-      --surface: #0b1322;
-      --muted: #94a3b8;
-      --muted-dim: #64748b;
-      --line: rgba(255,255,255,.12);
-      --line-soft: rgba(255,255,255,.08);
+      --base: #101a2b;
+      --surface: #182437;
+      --muted: #a9b8cc;
+      --muted-dim: #8b9ab0;
+      --line: rgba(255,255,255,.14);
+      --line-soft: rgba(255,255,255,.10);
       font-family: Poppins, sans-serif;
       background: var(--base);
       color: #f3f4f6;
@@ -108,7 +108,7 @@ $noticeError = session()->getFlashdata('error');
     .ambient span:nth-child(3) { bottom: -16rem; left: 26%; width: 26rem; height: 26rem; background: rgba(255,111,50,.2); }
     .profile-shell { position: relative; z-index: 1; min-height: 100vh; background: linear-gradient(135deg,rgba(85,207,245,.045),transparent 46%); }
     .wrap { width: min(100% - 2.5rem, 1040px); margin-inline: auto; }
-    .topbar { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--line-soft); background: rgba(6,10,18,.86); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+    .topbar { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--line-soft); background: rgba(16,26,43,.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
     .topbar-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem; min-height: 4.5rem; }
     .brand { display: inline-flex; align-items: center; gap: .7rem; }
     .brand-mark { display: grid; place-items: center; width: 2.35rem; height: 2.35rem; border: 1px solid rgba(85,207,245,.35); border-radius: .7rem; background: rgba(85,207,245,.12); color: var(--cyan); }
@@ -124,7 +124,7 @@ $noticeError = session()->getFlashdata('error');
     .muted { margin: 0; color: var(--muted); font-size: .76rem; line-height: 1.75; max-width: 46rem; }
     .subtle { color: var(--muted-dim); font-size: .6rem; font-weight: 400; }
     .grid { display: grid; grid-template-columns: minmax(0,.92fr) minmax(0,1.08fr); gap: 1.1rem; align-items: start; }
-    .card { overflow: hidden; border: 1px solid var(--line); border-radius: 1.1rem; background: rgba(11,19,34,.7); box-shadow: 0 14px 36px rgba(0,0,0,.24), inset 0 1px 1px rgba(255,255,255,.07); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+    .card { overflow: hidden; border: 1px solid var(--line); border-radius: 1.1rem; background: rgba(23,35,57,.72); box-shadow: 0 14px 36px rgba(0,0,0,.24), inset 0 1px 1px rgba(255,255,255,.07); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
     .card-head { display: flex; align-items: center; gap: .8rem; padding: 1rem 1.2rem; border-bottom: 1px solid var(--line-soft); }
     .card-icon { display: grid; place-items: center; flex: 0 0 auto; width: 2.3rem; height: 2.3rem; border: 1px solid rgba(85,207,245,.3); border-radius: .7rem; background: rgba(85,207,245,.1); color: var(--cyan); }
     .card-head h2 { margin: 0; font-size: .88rem; font-weight: 600; }
@@ -156,8 +156,8 @@ $noticeError = session()->getFlashdata('error');
     .signature-box { display: grid; gap: .65rem; padding: .9rem; border: 1px dashed var(--line); border-radius: .85rem; background: rgba(255,255,255,.025); }
     .signature-preview { display: grid; place-items: center; min-height: 7.5rem; padding: .75rem; border: 1px solid var(--line-soft); border-radius: .7rem; background: #f8fafc; background-image: linear-gradient(45deg,#eef2f7 25%,transparent 25%,transparent 75%,#eef2f7 75%),linear-gradient(45deg,#eef2f7 25%,transparent 25%,transparent 75%,#eef2f7 75%); background-size: 18px 18px; background-position: 0 0,9px 9px; }
     .signature-preview img { max-width: 100%; max-height: 6.5rem; object-fit: contain; }
-    .empty-signature { display: grid; justify-items: center; gap: .45rem; margin: 0; color: #64748b; font-size: .65rem; text-align: center; }
-    .empty-signature i { font-size: 1.5rem; color: #94a3b8; }
+    .empty-signature { display: grid; justify-items: center; gap: .45rem; margin: 0; color: #8b9ab0; font-size: .65rem; text-align: center; }
+    .empty-signature i { font-size: 1.5rem; color: #a9b8cc; }
     .hint { margin: 0; color: var(--muted-dim); font-size: .62rem; line-height: 1.6; }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding-top: .15rem; }
     .notice { margin: 0 0 1.1rem; padding: .75rem .95rem; border: 1px solid rgba(52,211,153,.25); border-radius: .75rem; background: rgba(52,211,153,.08); color: #a7f3d0; font-size: .68rem; }

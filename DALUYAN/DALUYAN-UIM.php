@@ -9,7 +9,7 @@ daluyan_session_start();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#060a12">
+  <meta name="theme-color" content="#101a2b">
   <title>DALUYAN | SSC-UIM - Batangas State University ARASOF-Nasugbu</title>
   <meta name="description" content="DALUYAN is the unified internal mechanism of the Supreme Student Council, Batangas State University ARASOF-Nasugbu: document tracking, duty attendance, leave filing, and council records.">
 
@@ -26,16 +26,16 @@ daluyan_session_start();
       --brand-teal: #0088B3;
       --brand-orange: #FF6F32;
       --brand-amber: #EEA61C;
-      --dark-base: #060a12;
-      --dark-surface: #0b1322;
+      --dark-base: #101a2b;
+      --dark-surface: #182437;
       --text: #f3f4f6;
-      --muted: #94a3b8;
-      --muted-dim: #64748b;
-      --glass: rgba(255, 255, 255, .05);
-      --glass-hover: rgba(255, 255, 255, .09);
-      --panel: rgba(11, 19, 34, .62);
-      --line: rgba(255, 255, 255, .12);
-      --line-soft: rgba(255, 255, 255, .08);
+      --muted: #a9b8cc;
+      --muted-dim: #8b9ab0;
+      --glass: rgba(255, 255, 255, .07);
+      --glass-hover: rgba(255, 255, 255, .11);
+      --panel: rgba(23, 35, 57, .62);
+      --line: rgba(255, 255, 255, .14);
+      --line-soft: rgba(255, 255, 255, .10);
       --sans: 'Poppins', system-ui, -apple-system, sans-serif;
       --mono: 'Poppins', system-ui, -apple-system, sans-serif;
       --maxw: 1200px;
@@ -140,7 +140,7 @@ daluyan_session_start();
     .brief-bar {
       position: relative; z-index: 2;
       border-bottom: 1px solid var(--line-soft);
-      background: linear-gradient(90deg, rgba(6, 10, 18, .9), rgba(11, 19, 34, .8), rgba(6, 10, 18, .9));
+      background: linear-gradient(90deg, rgba(16, 26, 43, .94), rgba(24, 36, 55, .88), rgba(16, 26, 43, .94));
       font-family: var(--sans); font-size: .625rem; letter-spacing: .06em; text-transform: uppercase;
       color: var(--muted);
     }
@@ -156,7 +156,7 @@ daluyan_session_start();
     .nav-shell {
       display: flex; align-items: center; justify-content: space-between; gap: 1.25rem;
       padding: .6rem 1rem .6rem 1.1rem; border-radius: 1.15rem;
-      background: rgba(11, 19, 34, .72);
+      background: rgba(23, 35, 57, .82);
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
       border: 1px solid var(--line);
@@ -172,7 +172,7 @@ daluyan_session_start();
     .nav-cta .btn { padding: .6rem .95rem; font-size: .7rem; }
     .menu-toggle { display: none; width: 2.4rem; height: 2.4rem; border: 1px solid var(--line); border-radius: .7rem; color: var(--muted); place-items: center; background: rgba(255, 255, 255, .05); }
     .menu-toggle:hover { color: #fff; border-color: rgba(85, 207, 245, .4); }
-    .mobile-nav { display: none; margin-top: .6rem; border-radius: 1.15rem; padding: .6rem 1rem 1rem; background: rgba(11, 19, 34, .92); border: 1px solid var(--line); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+    .mobile-nav { display: none; margin-top: .6rem; border-radius: 1.15rem; padding: .6rem 1rem 1rem; background: rgba(23, 35, 57, .95); border: 1px solid var(--line); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
     .mobile-nav.is-open { display: block; }
     .mobile-nav a { display: block; padding: .7rem .2rem; border-bottom: 1px solid var(--line-soft); font-size: .8rem; color: var(--muted); }
     .mobile-nav a:last-child { border-bottom: 0; }
@@ -262,7 +262,7 @@ daluyan_session_start();
     /* ---------- Directory ---------- */
     .dir-shell {
       border-radius: 1.4rem; overflow: hidden;
-      background: rgba(11, 19, 34, .55);
+      background: rgba(23, 35, 57, .55);
       border: 1px solid var(--line);
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
       box-shadow: 0 24px 60px -34px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .12);
@@ -311,7 +311,7 @@ daluyan_session_start();
       width: 2.1rem; height: 2.1rem; flex: 0 0 auto; border-radius: .65rem; padding: 1px;
       background: linear-gradient(135deg, rgba(85, 207, 245, .8), rgba(255, 111, 50, .55));
     }
-    .reg-monogram > span { width: 100%; height: 100%; border-radius: .58rem; background: #0b1322; display: grid; place-items: center; font-size: .62rem; font-weight: 700; color: #f3f4f6; letter-spacing: .02em; }
+    .reg-monogram > span { width: 100%; height: 100%; border-radius: .58rem; background: #182437; display: grid; place-items: center; font-size: .62rem; font-weight: 700; color: #f3f4f6; letter-spacing: .02em; }
     .reg-name { display: block; font-size: .78rem; font-weight: 600; line-height: 1.3; }
     .reg-role { display: block; font-size: .6rem; color: var(--muted-dim); margin-top: .1rem; }
     .reg-committee span {
@@ -328,7 +328,7 @@ daluyan_session_start();
     .dir-empty .btn { padding: .6rem 1rem; font-size: .7rem; }
 
     /* ---------- Footer ---------- */
-    .site-footer { position: relative; margin-top: clamp(1.5rem, 4vw, 3rem); padding: clamp(2.2rem, 5vw, 3.4rem) 0 1.5rem; background: rgba(6, 10, 18, .82); border-top: 1px solid var(--line-soft); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .site-footer { position: relative; margin-top: clamp(1.5rem, 4vw, 3rem); padding: clamp(2.2rem, 5vw, 3.4rem) 0 1.5rem; background: rgba(16, 26, 43, .9); border-top: 1px solid var(--line-soft); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
     .footer-top { display: grid; grid-template-columns: 1.2fr .8fr .8fr; gap: 2.4rem; padding-bottom: 2rem; border-bottom: 1px solid var(--line-soft); }
     .footer-wordmark { margin: 0; font-size: clamp(1.8rem, 4vw, 2.4rem); font-weight: 800; letter-spacing: -.01em; background: linear-gradient(120deg, var(--brand-cyan), var(--brand-orange) 60%, var(--brand-amber)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
     .footer-wordmark span { font-family: var(--sans); font-size: .5rem; letter-spacing: .16em; -webkit-text-fill-color: var(--brand-cyan); color: var(--brand-cyan); vertical-align: super; margin-left: .4rem; }
@@ -346,7 +346,7 @@ daluyan_session_start();
       position: fixed; left: 1.25rem; bottom: 1.25rem; z-index: 60;
       display: flex; align-items: center; gap: .7rem; max-width: min(24rem, calc(100vw - 2.5rem));
       padding: .8rem 1rem; border-radius: .9rem;
-      background: rgba(11, 19, 34, .9); border: 1px solid rgba(85, 207, 245, .45);
+      background: rgba(23, 35, 57, .92); border: 1px solid rgba(85, 207, 245, .45);
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
       box-shadow: 0 20px 44px -20px rgba(0, 0, 0, .9), 0 0 24px rgba(85, 207, 245, .12);
       transform: translateY(140%); opacity: 0; transition: transform .3s ease, opacity .3s ease;
@@ -467,7 +467,7 @@ daluyan_session_start();
               <strong>procurement logistics</strong>, and <strong>community linkages</strong> in one council register.
             </p>
             <div class="hero-actions">
-              <a href="<?= base_url('login') ?>" class="btn btn-glass">Login with university account</a>
+              <a href="<?= base_url('login') ?>" class="btn btn-glass">Login With University Account</a>
             </div>
           </div>
 
@@ -529,7 +529,7 @@ daluyan_session_start();
           <div class="dir-empty" id="directory-empty">
             <h3>No Officers Found</h3>
             <p>Try another name, committee, or email — or reset the filters.</p>
-            <button type="button" class="btn btn-glass" id="reset-filters">Reset filters</button>
+            <button type="button" class="btn btn-glass" id="reset-filters">Reset Filters</button>
           </div>
         </div>
       </div>

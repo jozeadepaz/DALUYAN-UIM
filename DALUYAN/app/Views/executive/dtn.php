@@ -20,9 +20,9 @@ $canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
 </section>
 
 <section class="stats" aria-label="DTN request summary">
-  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-inbox" aria-hidden="true"></i></span><div><div class="stat-label">Pending review</div><div id="dtn-pending" class="stat-value">--</div><div class="subtle">Awaiting Secretariat action</div></div></article>
+  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-inbox" aria-hidden="true"></i></span><div><div class="stat-label">Pending Review</div><div id="dtn-pending" class="stat-value">--</div><div class="subtle">Awaiting Secretariat action</div></div></article>
   <article class="stat panel"><span class="stat-icon"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i></span><div><div class="stat-label">Oldest wait</div><div id="dtn-oldest" class="stat-value">--</div><div class="subtle">Longest pending request</div></div></article>
-  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-hashtag" aria-hidden="true"></i></span><div><div class="stat-label">Released to date</div><div id="dtn-released" class="stat-value">--</div><div class="subtle">Filed in the Archive</div></div></article>
+  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-hashtag" aria-hidden="true"></i></span><div><div class="stat-label">Released To Date</div><div id="dtn-released" class="stat-value">--</div><div class="subtle">Filed in the Archive</div></div></article>
 </section>
 
 <section class="panel overflow-hidden">
@@ -81,11 +81,6 @@ $canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
     });
     const rows = filtered.map(item => {
       const statusClass = ' is-pending';
-      const failedEmails = [];
-      if (!item.confirmationSentAt) failedEmails.push('confirmation');
-      const notificationButtons = failedEmails.map(type =>
-        `<button type="button" class="mt-2 mr-2 text-[11px] font-semibold text-brandCyan underline" data-dtn-notify="${type}" data-id="${item.id}">Retry ${type} email</button>`
-      ).join('');
       const reviewControl = `<div class="min-w-64 space-y-2">
             <label class="sr-only" for="dtn-remarks-${item.id}">Secretariat remarks</label>
             <textarea id="dtn-remarks-${item.id}" data-dtn-remarks class="field min-h-20 w-full" maxlength="4000" placeholder="Optional release notes; required for rejection"></textarea>
@@ -95,10 +90,9 @@ $canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
               <p class="mt-1 text-[11px] leading-relaxed text-slate-500">Sent with the release so the requestor can download them. Up to 5 PDF, PNG, or JPG files, 10 MB each.</p>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button type="button" class="action-button" data-dtn-decision="release" data-id="${item.id}">Release & assign DTN</button>
+              <button type="button" class="action-button" data-dtn-decision="release" data-id="${item.id}">Release &amp; Assign DTN</button>
               <button type="button" class="action-button is-warm" data-dtn-decision="reject" data-id="${item.id}">Reject</button>
             </div>
-            ${notificationButtons}
           </div>`;
       return `<tr>
         <td><strong class="font-mono text-brandCyan">${window.execDashboardEscape(item.code)}</strong>
@@ -108,8 +102,7 @@ $canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
           <p class="mt-1 max-w-xs whitespace-normal text-[11px] leading-relaxed text-slate-500">${window.execDashboardEscape(item.purpose || 'No purpose provided.')}</p></td>
         <td>${window.execDashboardEscape(item.requestorName)}<span class="mt-1 block text-[11px] text-slate-500">${window.execDashboardEscape(item.requesterEmail)}</span>
           <span class="mt-1 block text-[11px] text-slate-400">${window.execDashboardEscape(item.classification)}${item.position ? ` · ${window.execDashboardEscape(item.position)}` : ''}</span></td>
-        <td><span class="status-tag${statusClass}">${window.execDashboardEscape(item.status)}</span>
-          ${failedEmails.length ? '<span class="mt-1 block text-[11px] text-amber-300">Email not sent</span>' : ''}</td>
+        <td><span class="status-tag${statusClass}">${window.execDashboardStartCase(item.status)}</span></td>
         <td class="whitespace-nowrap">${window.execDashboardDate(item.createdAt)}</td>
         <td>${reviewControl}</td>
       </tr>`;
@@ -153,58 +146,50 @@ $canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
   dtnSearch.addEventListener('input', renderDtnRequests);
   dtnType.addEventListener('change', renderDtnRequests);
   dtnRows.addEventListener('click', async event => {
-    const decisionButton = event.target.closest('[data-dtn-decision]');
-    const notificationButton = event.target.closest('[data-dtn-notify]');
-    if (!decisionButton && !notificationButton) return;
-    const button = decisionButton || notificationButton;
+    const button = event.target.closest('[data-dtn-decision]');
+    if (!button) return;
     button.disabled = true;
     try {
-      if (decisionButton) {
-        const row = button.closest('tr');
-        const remarks = row.querySelector('[data-dtn-remarks]').value.trim();
-        const decision = button.dataset.dtnDecision;
-        if (decision === 'reject' && !remarks) {
-          showDtnFeedback('Add a reason before rejecting a request.', true);
-          button.disabled = false;
-          return;
-        }
-        const attached = decision === 'release'
-          ? Array.from(row.querySelector('[data-dtn-file]')?.files ?? [])
-          : [];
-        if (attached.length > 5) {
-          showDtnFeedback('Attach up to 5 approval documents.', true);
-          button.disabled = false;
-          return;
-        }
-        if (attached.reduce((total, file) => total + file.size, 0) > 35 * 1024 * 1024) {
-          showDtnFeedback('Keep the approval documents under 35 MB in total.', true);
-          button.disabled = false;
-          return;
-        }
-        const result = await window.execDashboardRequest('dtn-review', {
-          method: 'POST',
-          body: reviewPayload(button, decision, remarks)
-        });
-        const notificationName = result.request.status === 'released' ? 'release' : 'rejection';
-        const attachments = Array.isArray(result.request.approvalFiles) ? result.request.approvalFiles : [];
-        const attachment = attachments.length
-          ? ` The approval ${attachments.length === 1 ? 'document' : 'documents'} ${attachments.join(', ')} ${attachments.length === 1 ? 'is' : 'are'} now on the requestor's dashboard.`
-          : '';
-        showDtnFeedback(result.request.status === 'released'
-          ? (result.request.notificationSent
-            ? `Request released. DTN ${result.request.assignedDtn} assigned and release email sent.${attachment}`
-            : `Request released and DTN ${result.request.assignedDtn} assigned, but the release email could not be sent.${attachment}`)
-          : (result.request.notificationSent
-            ? 'Request rejected and the requestor was notified.'
-            : `Request rejected, but the ${notificationName} email could not be sent.`));
-      } else {
-        const result = await window.execDashboardRequest('dtn-notify', {
-          method: 'POST',
-          body: JSON.stringify({ id: Number(button.dataset.id), type: button.dataset.dtnNotify })
-        });
-        showDtnFeedback(result.sent ? 'Email notification sent.' : 'Email notification was not sent. Check DALUYAN_MAIL_FROM and the server mail transport.');
+      const row = button.closest('tr');
+      const remarks = row.querySelector('[data-dtn-remarks]').value.trim();
+      const decision = button.dataset.dtnDecision;
+      if (decision === 'reject' && !remarks) {
+        showDtnFeedback('Add a reason before rejecting a request.', true);
+        button.disabled = false;
+        return;
       }
-      await loadDtnRequests();
+      const attached = decision === 'release'
+        ? Array.from(row.querySelector('[data-dtn-file]')?.files ?? [])
+        : [];
+      if (attached.length > 5) {
+        showDtnFeedback('Attach up to 5 approval documents.', true);
+        button.disabled = false;
+        return;
+      }
+      if (attached.reduce((total, file) => total + file.size, 0) > 35 * 1024 * 1024) {
+        showDtnFeedback('Keep the approval documents under 35 MB in total.', true);
+        button.disabled = false;
+        return;
+      }
+      const result = await window.execDashboardRequest('dtn-review', {
+        method: 'POST',
+        body: reviewPayload(button, decision, remarks)
+      });
+      const notificationName = result.request.status === 'released' ? 'release' : 'rejection';
+      const attachments = Array.isArray(result.request.approvalFiles) ? result.request.approvalFiles : [];
+      const attachment = attachments.length
+        ? ` The approval ${attachments.length === 1 ? 'document' : 'documents'} ${attachments.join(', ')} ${attachments.length === 1 ? 'is' : 'are'} now on the requestor's dashboard.`
+        : '';
+      const decisionMessage = result.request.status === 'released'
+        ? (result.request.notificationSent
+          ? `Request released. DTN ${result.request.assignedDtn} assigned and release email sent.${attachment}`
+          : `Request released and DTN ${result.request.assignedDtn} assigned, but the release email could not be sent.${attachment}`)
+        : (result.request.notificationSent
+          ? 'Request rejected and the requestor was notified.'
+          : `Request rejected, but the ${notificationName} email could not be sent.`);
+      // The decision is saved, so the page reloads and the queue, totals, and
+      // sidebar badge are drawn from it instead of from the old render.
+      window.execDashboardReload(decisionMessage);
     } catch (error) {
       showDtnFeedback(error.message || 'The DTN action could not be completed.', true);
       button.disabled = false;

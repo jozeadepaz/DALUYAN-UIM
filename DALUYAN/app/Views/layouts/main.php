@@ -2,8 +2,8 @@
 <html lang="en" class="dark scroll-smooth">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#060a12">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#101a2b">
   <title><?= esc($pageTitle ?? 'DALUYAN SSC-UIM') ?></title>
   <?php if (!empty($pageDescription)): ?>
   <meta name="description" content="<?= esc($pageDescription) ?>">

@@ -22,6 +22,86 @@ function daluyan_db(): PDO
     return $connection;
 }
 
+/**
+ * The activation tab shows an account's current password back to the adviser
+ * or executive who issued it. Sign-in still verifies the one-way bcrypt hash;
+ * this sealed copy of the last password that was set lets the credential be
+ * re-shared without a reset. The key lives in DALUYAN_PASSWORD_KEY, so a
+ * database export alone never reveals a password.
+ */
+function daluyan_password_key(): ?string
+{
+    $key = getenv('DALUYAN_PASSWORD_KEY');
+    if (!is_string($key) || strlen($key) < 32 || !function_exists('openssl_encrypt')) {
+        return null;
+    }
+    return hash('sha256', $key, true);
+}
+
+/**
+ * Seal a freshly issued password for the password view. Returns null when the
+ * key is missing or the password is blank, which leaves the column untouched.
+ */
+function daluyan_password_seal(string $password): ?string
+{
+    $key = daluyan_password_key();
+    if ($key === null || $password === '') {
+        return null;
+    }
+    $iv = random_bytes(12);
+    $tag = '';
+    $sealed = openssl_encrypt($password, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+    if (!is_string($sealed)) {
+        return null;
+    }
+    return base64_encode($iv . $tag . $sealed);
+}
+
+/**
+ * Read a sealed password back for the activation dialog. An unreadable value
+ * (key rotated, column written by an older install) reads as "not recorded",
+ * so the dialog asks for a new password instead of failing.
+ */
+function daluyan_password_unseal(?string $sealed): string
+{
+    $key = daluyan_password_key();
+    if ($key === null || !is_string($sealed) || $sealed === '') {
+        return '';
+    }
+    $raw = base64_decode($sealed, true);
+    if (!is_string($raw) || strlen($raw) <= 28) {
+        return '';
+    }
+    $password = openssl_decrypt(
+        substr($raw, 28),
+        'aes-256-gcm',
+        $key,
+        OPENSSL_RAW_DATA,
+        substr($raw, 0, 12),
+        substr($raw, 12, 16)
+    );
+    return is_string($password) ? $password : '';
+}
+
+/**
+ * Every status, decision, and button label reads in Start Case, so a stored
+ * value such as "under_review" or "checked_in" is shown as "Under Review" and
+ * "Checked In" instead of the raw database form. Acronyms keep their caps.
+ */
+function daluyan_start_case(?string $value): string
+{
+    $words = preg_split('/[\s_-]+/', trim((string) $value), -1, PREG_SPLIT_NO_EMPTY);
+    if (!is_array($words) || $words === []) {
+        return '';
+    }
+    foreach ($words as $index => $word) {
+        if ($word !== mb_strtoupper($word)) {
+            $words[$index] = mb_strtoupper(mb_substr($word, 0, 1)) . mb_substr($word, 1);
+        }
+    }
+    return implode(' ', $words);
+}
+
 function daluyan_find_user_by_email(string $email): ?array
 {
     $statement = daluyan_db()->prepare(
@@ -380,10 +460,11 @@ function daluyan_current_user(): ?array
  *
  * The workspace is an approval workspace, so a plain `executive` keeps it only
  * while holding an approval seat: the finance and CommFIMA queue. An executive
- * whose account opens no approval queue — the accounts the fund reviewer check
- * turns away — is filed exactly like a committee member: they sign in to the
- * member dashboard, file their own DTN, duty entries, leave, and fund requests
- * there, and never see an approval or review tab.
+ * whose account opens no fund queue — the accounts the fund reviewer check turns
+ * away — is filed into the member workspace, files their own DTN, duty entries,
+ * leave, and fund requests there, and only keeps an approval tab when the duty
+ * matrix seats them (the Secretariat, whose role still carries
+ * attendance.approve).
  */
 function daluyan_is_executive_workspace_user(array $user): bool
 {
@@ -636,6 +717,25 @@ function daluyan_user_can_review_dtn(array $user): bool
 }
 
 /**
+ * Accounts that may decide a duty entry.
+ *
+ * Advisers and the higher executives pass through the oversight bypass in
+ * daluyan_user_can(); the Secretariat holds attendance.approve through the
+ * executive role even though it keeps the member workspace, and the CommAIRS
+ * head decides the committee's entries while keeping the plain officer role.
+ */
+function daluyan_can_review_attendance(array $user): bool
+{
+    if (daluyan_user_can($user, 'attendance.approve')
+        || daluyan_user_can($user, 'attendance.approve_committee')) {
+        return true;
+    }
+    return ($user['role'] ?? '') === 'officer'
+        && daluyan_user_has_assignment($user, 'CommAIRS')
+        && in_array($user['position'] ?? '', ['Secretary General', 'Deputy Secretary General', 'CommAIRS Head'], true);
+}
+
+/**
  * The folder that keeps the documents attached when a DTN is released.
  *
  * The file lives outside the document root so a downloadable copy is only ever
@@ -780,6 +880,24 @@ function daluyan_workspace_scope(array $user, string $resource): array
     return ['type' => 'self', 'committees' => []];
 }
 
+/**
+ * Whether a committee view has to leave out the executives' own records.
+ *
+ * A committee head answers for the co-heads and the members who sit on their
+ * committee, and the same executives who oversee the council also hold seats in
+ * those committees. Their DTN, duty, and leave records belong to the executive
+ * workspace, so a committee scope built for a head drops every record whose
+ * owner is an executive. The executives themselves and the oversight roles keep
+ * their own council-wide or committee view.
+ */
+function daluyan_hides_executive_records(array $user): bool
+{
+    if (in_array($user['role'] ?? '', ['adviser', 'higher_executive', 'executive'], true)) {
+        return false;
+    }
+    return preg_match('/\b(?:co[- ]?head|head)\b/i', (string) ($user['position'] ?? '')) === 1;
+}
+
 function daluyan_scope_predicate(array $user, string $resource, string $recordUserId, string $parameterPrefix = 'scope'): array
 {
     $scope = daluyan_workspace_scope($user, $resource);
@@ -794,11 +912,18 @@ function daluyan_scope_predicate(array $user, string $resource, string $recordUs
             $placeholders[] = ':' . $key;
             $params[$key] = $committee;
         }
-        return [
-            'sql' => 'EXISTS (SELECT 1 FROM user_committees scope_uc WHERE scope_uc.user_id = ' . $recordUserId
-                . ' AND scope_uc.committee_key IN (' . implode(', ', $placeholders) . '))',
-            'params' => $params
-        ];
+        $sql = 'EXISTS (SELECT 1 FROM user_committees scope_uc WHERE scope_uc.user_id = ' . $recordUserId
+            . ' AND scope_uc.committee_key IN (' . implode(', ', $placeholders) . '))';
+        if (daluyan_hides_executive_records($user)) {
+            // The alias is derived from the caller's prefix so one query may
+            // carry two scoped predicates without colliding.
+            $owner = $parameterPrefix . '_owner';
+            $sql .= ' AND NOT EXISTS (SELECT 1 FROM users ' . $owner
+                . ' WHERE ' . $owner . '.id = ' . $recordUserId
+                . ' AND (' . $owner . '.role_key IN (\'executive\', \'higher_executive\', \'adviser\')'
+                . ' OR ' . $owner . '.directory_category = \'Executives\'))';
+        }
+        return ['sql' => $sql, 'params' => $params];
     }
     $key = $parameterPrefix . '_user_id';
     return ['sql' => $recordUserId . ' = :' . $key, 'params' => [$key => (int) $user['id']]];
@@ -866,7 +991,7 @@ function daluyan_can_manage_accounts(array $user): bool
 function daluyan_account_directory(): array
 {
     $statement = daluyan_db()->query(
-        'SELECT u.id, u.name, u.email, u.role_key AS roleKey, u.position, u.active,
+        'SELECT u.id, u.name, u.email, u.role_key AS roleKey, u.position, u.active, u.password_issued,
                 COALESCE(r.label, u.role_key) AS roleLabel,
                 COALESCE(c.full_title, uc.committee_key, u.directory_category, \'Unassigned\') AS committee,
                 COALESCE(uc.committee_key, \'\') AS committeeKey
@@ -886,7 +1011,10 @@ function daluyan_account_directory(): array
         'position' => (string) $row['position'],
         'committee' => (string) $row['committee'],
         'committeeKey' => (string) $row['committeeKey'],
-        'active' => (bool) $row['active']
+        'active' => (bool) $row['active'],
+        // The dialog shows this behind its eye toggle; an account whose
+        // credential predates the view carries an empty string instead.
+        'password' => daluyan_password_unseal($row['password_issued'])
     ], $statement->fetchAll());
 }
 
@@ -1025,9 +1153,9 @@ function daluyan_create_account(array $actor, array $input): array
     try {
         $insert = $connection->prepare(
             'INSERT INTO users (name, email, role_key, position, directory_category, directory_order,
-                                tag_color, icon, directory_visible, password_hash, active)
+                                tag_color, icon, directory_visible, password_hash, password_issued, active)
              VALUES (:name, :email, :role, :position, :category, :directory_order,
-                     :tag_color, :icon, 1, :password_hash, 1)'
+                     :tag_color, :icon, 1, :password_hash, :password_issued, 1)'
         );
         $insert->execute([
             'name'            => $name,
@@ -1038,7 +1166,8 @@ function daluyan_create_account(array $actor, array $input): array
             'directory_order' => $directoryOrder,
             'tag_color'       => (string) ($seats[$seat]['color'] ?? 'brandCyan'),
             'icon'            => (string) ($seats[$seat]['icon'] ?? 'fa-user'),
-            'password_hash'   => password_hash($password, PASSWORD_DEFAULT)
+            'password_hash'   => password_hash($password, PASSWORD_DEFAULT),
+            'password_issued' => daluyan_password_seal($password)
         ]);
         $accountId = (int) $connection->lastInsertId();
         $connection->prepare('INSERT INTO user_committees (user_id, committee_key, is_primary) VALUES (:user_id, :committee, 1)')
@@ -1061,6 +1190,173 @@ function daluyan_create_account(array $actor, array $input): array
         'committee'    => (string) ($seats[$seat]['name'] ?? $seat),
         'committeeKey' => $seat,
         'active'       => true
+    ];
+}
+
+/**
+ * Edit one council profile from the activation tab.
+ *
+ * Name, university email, role, position, and committee are re-validated with
+ * the same rules as the add form, while the password stays optional so a
+ * correction to a position does not force a new credential. The operator may
+ * not change the role or email of the account they are signed in with: the
+ * session is keyed by that email and the workspace by that role, so the change
+ * would end the very session making it.
+ */
+function daluyan_update_account(array $actor, int $accountId, array $input): array
+{
+    if (!daluyan_can_manage_accounts($actor)) {
+        throw new DomainException('Only the adviser and the higher executives may edit accounts.');
+    }
+    if ($accountId < 1) {
+        throw new DomainException('Select a council account to edit.');
+    }
+
+    $name      = trim((string) ($input['name'] ?? ''));
+    $email     = strtolower(trim((string) ($input['email'] ?? '')));
+    $role      = trim((string) ($input['role'] ?? ''));
+    $position  = trim((string) ($input['position'] ?? ''));
+    $committee = trim((string) ($input['committee'] ?? ''));
+    $password  = (string) ($input['password'] ?? '');
+
+    if ($name === '' || mb_strlen($name) > 160) {
+        throw new DomainException('Enter the officer name; 160 characters at most.');
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !str_ends_with($email, '@g.batstate-u.edu.ph')) {
+        throw new DomainException('Use the officer university email ending in @g.batstate-u.edu.ph.');
+    }
+    $roles = daluyan_account_role_choices();
+    if (!isset($roles[$role])) {
+        throw new DomainException('Choose a role for the account.');
+    }
+    if ($position === '' || mb_strlen($position) > 160) {
+        throw new DomainException('Enter the position; 160 characters at most.');
+    }
+    if ($password !== '' && (strlen($password) < 12 || strlen($password) > 72)) {
+        throw new DomainException('A new password must be 12 to 72 characters.');
+    }
+
+    $seats = array_column(daluyan_committee_options(), null, 'key');
+    $seat = $role === 'adviser' ? 'Adviser' : $committee;
+    if (!isset($seats[$seat])) {
+        throw new DomainException('Choose the committee the officer sits on.');
+    }
+
+    $connection = daluyan_db();
+    $find = $connection->prepare(
+        'SELECT u.id, u.email, u.role_key AS roleKey, u.active, u.password_hash AS passwordHash,
+                u.password_issued AS passwordIssued,
+                COALESCE(uc.committee_key, \'\') AS committeeKey
+         FROM users u
+         LEFT JOIN user_committees uc ON uc.user_id = u.id AND uc.is_primary = 1
+         WHERE u.id = :id LIMIT 1'
+    );
+    $find->execute(['id' => $accountId]);
+    $account = $find->fetch();
+    if (!is_array($account)) {
+        throw new DomainException('That council account no longer exists.');
+    }
+    if ($accountId === (int) $actor['id']
+        && ($email !== (string) $account['email'] || $role !== (string) $account['roleKey'])) {
+        throw new DomainException('Edit your own role or email from another oversight account; this sign-in is keyed to them.');
+    }
+
+    $duplicate = $connection->prepare('SELECT id FROM users WHERE email = :email AND id <> :id LIMIT 1');
+    $duplicate->execute(['email' => $email, 'id' => $accountId]);
+    if ($duplicate->fetchColumn() !== false) {
+        throw new DomainException('An account already uses that university email.');
+    }
+
+    $seatChanged = $seat !== (string) $account['committeeKey'];
+    $directoryOrder = null;
+    if ($seatChanged) {
+        // A re-seated officer joins the end of the new roster instead of
+        // inheriting the order they held in the committee they left.
+        $order = $connection->prepare(
+            'SELECT COALESCE(MAX(u.directory_order), 0) + 1
+             FROM users u JOIN user_committees uc ON uc.user_id = u.id AND uc.is_primary = 1
+             WHERE uc.committee_key = :committee'
+        );
+        $order->execute(['committee' => $seat]);
+        $directoryOrder = (int) $order->fetchColumn();
+    }
+
+    $connection->beginTransaction();
+    try {
+        $passwordChanged = false;
+        $fields = 'name = :name, email = :email, role_key = :role, position = :position,
+                   directory_category = :category, tag_color = :tag_color, icon = :icon';
+        $params = [
+            'name'     => $name,
+            'email'    => $email,
+            'role'     => $role,
+            'position' => $position,
+            'category' => $seat,
+            'tag_color' => (string) ($seats[$seat]['color'] ?? 'brandCyan'),
+            'icon'     => (string) ($seats[$seat]['icon'] ?? 'fa-user')
+        ];
+        if ($seatChanged) {
+            $fields .= ', directory_order = :directory_order';
+            $params['directory_order'] = $directoryOrder;
+        }
+        if ($password !== '') {
+            // The dialog opens on the credential already issued, so an
+            // unchanged value is re-verified here and skipped instead of
+            // re-hashing it and reporting a password change that never
+            // happened.
+            $passwordChanged = !password_verify($password, (string) ($account['passwordHash'] ?? ''));
+            if ($passwordChanged) {
+                $fields .= ', password_hash = :password_hash, password_issued = :password_issued';
+                $params['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+                $params['password_issued'] = daluyan_password_seal($password);
+            } elseif (empty($account['passwordIssued'])) {
+                // The value matches the stored hash, so only the shareable copy
+                // is recorded for the next time the dialog opens.
+                $sealed = daluyan_password_seal($password);
+                if ($sealed !== null) {
+                    $fields .= ', password_issued = :password_issued';
+                    $params['password_issued'] = $sealed;
+                }
+            }
+        }
+        $params['id'] = $accountId;
+        $connection->prepare('UPDATE users SET ' . $fields . ' WHERE id = :id')->execute($params);
+
+        if ($seatChanged) {
+            // A transfer moves the officer off the old committee rather than
+            // leaving it behind as a secondary assignment, which would keep the
+            // old committee's records inside their scope. Any other assignment
+            // the account holds is kept and merely loses the primary flag.
+            if ((string) $account['committeeKey'] !== '') {
+                $connection->prepare('DELETE FROM user_committees WHERE user_id = :id AND committee_key = :committee')
+                    ->execute(['id' => $accountId, 'committee' => (string) $account['committeeKey']]);
+            }
+            $connection->prepare('UPDATE user_committees SET is_primary = 0 WHERE user_id = :id')
+                ->execute(['id' => $accountId]);
+            $connection->prepare('INSERT INTO user_committees (user_id, committee_key, is_primary)
+                                  VALUES (:id, :committee, 1)
+                                  ON DUPLICATE KEY UPDATE is_primary = 1')
+                ->execute(['id' => $accountId, 'committee' => $seat]);
+        }
+        $connection->commit();
+    } catch (Throwable $error) {
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
+        throw $error;
+    }
+
+    return [
+        'id'              => $accountId,
+        'name'            => $name,
+        'email'           => $email,
+        'roleKey'         => $role,
+        'roleLabel'       => $roles[$role],
+        'position'        => $position,
+        'committee'       => (string) ($seats[$seat]['name'] ?? $seat),
+        'committeeKey'    => $seat,
+        'active'          => (bool) $account['active'],
+        'passwordChanged' => $passwordChanged
     ];
 }
 
@@ -1315,17 +1611,28 @@ function daluyan_workspace_data(array $user, int $days = 30): array
     $since = (new DateTimeImmutable('-' . $days . ' days', new DateTimeZone('UTC')))->format('Y-m-d H:i:s');
     $connection = daluyan_db();
 
+    // Only approved rows are official; the pending ones still show in the log so
+    // the officer sees what they logged before a reviewer reaches it, and a
+    // rejected one stays visible so the decision is never silent.
     $attendanceScope = daluyan_scope_predicate($user, 'attendance', 'a.officer_id');
     $statement = $connection->prepare(
         'SELECT COUNT(*) AS entries, COALESCE(SUM(a.hours), 0) AS hours
          FROM attendance_records a
-         WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql']
+         WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql'] . daluyan_attendance_permanent_sql('a')
     );
     $statement->execute(['since' => $since] + $attendanceScope['params']);
     $summary = $statement->fetch() ?: ['entries' => 0, 'hours' => 0];
 
     $statement = $connection->prepare(
-        'SELECT a.id, u.name, u.position, a.event_name AS event, a.venue, a.status, a.check_in_at AS checkIn,
+        'SELECT COUNT(*) FROM attendance_records a
+         WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql'] . " AND a.approval_status = 'pending'"
+    );
+    $statement->execute(['since' => $since] + $attendanceScope['params']);
+    $pendingEntries = (int) $statement->fetchColumn();
+
+    $statement = $connection->prepare(
+        'SELECT a.id, u.name, u.position, a.event_name AS event, a.venue, a.status,
+                a.approval_status AS approvalStatus, a.check_in_at AS checkIn,
                 a.check_out_at AS checkOut, a.hours
          FROM attendance_records a JOIN users u ON u.id = a.officer_id
          WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql'] . '
@@ -1342,7 +1649,7 @@ function daluyan_workspace_data(array $user, int $days = 30): array
                 d.requestor_classification AS classification, d.requestor_position AS position,
                 COALESCE(c.full_title, d.committee_key, d.requestor_classification) AS committee,
                 d.requester_email AS requesterEmail, d.status, d.remarks,
-                d.confirmation_sent_at AS confirmationSentAt, d.release_sent_at AS releaseSentAt,
+                d.release_sent_at AS releaseSentAt,
                 d.created_at AS createdAt
          FROM dtn_requests d
          LEFT JOIN committees c ON c.committee_key = d.committee_key
@@ -1359,21 +1666,20 @@ function daluyan_workspace_data(array $user, int $days = 30): array
     }
     unset($dtnRequest);
 
-    $canViewLeave = ($user['role'] ?? '') === 'adviser' || daluyan_user_has_assignment($user, 'CommAIRS');
-    $leaveRequests = [];
-    if ($canViewLeave) {
-        $leaveScope = daluyan_scope_predicate($user, 'leave', 'l.officer_id');
-        $statement = $connection->prepare(
-            'SELECT l.id, u.name, u.email, COALESCE(c.full_title, l.committee_key) AS committee,
-                    l.start_date AS startDate, l.end_date AS endDate, l.reason, l.status, l.created_at AS createdAt
-             FROM leave_requests l JOIN users u ON u.id = l.officer_id
-             LEFT JOIN committees c ON c.committee_key = l.committee_key
-             WHERE ' . $leaveScope['sql'] . '
-             ORDER BY l.created_at DESC, l.id DESC LIMIT 100'
-        );
-        $statement->execute($leaveScope['params']);
-        $leaveRequests = $statement->fetchAll();
-    }
+    // Every officer reads their own leave requests, and a committee lead or a
+    // CommAIRS officer reads the ones inside the scope; the predicate decides
+    // which rows the signed-in account may see.
+    $leaveScope = daluyan_scope_predicate($user, 'leave', 'l.officer_id');
+    $statement = $connection->prepare(
+        'SELECT l.id, u.name, u.email, COALESCE(c.full_title, l.committee_key) AS committee,
+                l.start_date AS startDate, l.end_date AS endDate, l.reason, l.status, l.created_at AS createdAt
+         FROM leave_requests l JOIN users u ON u.id = l.officer_id
+         LEFT JOIN committees c ON c.committee_key = l.committee_key
+         WHERE ' . $leaveScope['sql'] . '
+         ORDER BY l.created_at DESC, l.id DESC LIMIT 100'
+    );
+    $statement->execute($leaveScope['params']);
+    $leaveRequests = $statement->fetchAll();
 
     $members = [];
     if (daluyan_user_has_assignment($user, 'CommAIRS')) {
@@ -1390,6 +1696,28 @@ function daluyan_workspace_data(array $user, int $days = 30): array
     }
 
     $attendanceScopeInfo = daluyan_workspace_scope($user, 'attendance');
+
+    // Reviewers who keep the member workspace (the Secretariat, CommAIRS, and
+    // committee leads) decide the duty entries inside their scope from their own
+    // approvals tab, so the queue travels with the workspace payload.
+    $attendanceApprovals = [];
+    $canReviewAttendance = daluyan_can_review_attendance($user);
+    if ($canReviewAttendance) {
+        $approvalScope = daluyan_scope_predicate($user, 'attendance', 'r.officer_id');
+        $statement = $connection->prepare(
+            "SELECT r.id, u.name, u.email, COALESCE(c.full_title, uc.committee_key, '') AS committee,
+                    r.event_name AS event, r.venue, r.duty_action AS dutyAction, r.created_at AS createdAt
+             FROM attendance_entry_requests r
+             JOIN users u ON u.id = r.officer_id
+             LEFT JOIN user_committees uc ON uc.user_id = u.id AND uc.is_primary = 1
+             LEFT JOIN committees c ON c.committee_key = uc.committee_key
+             WHERE r.status = 'pending' AND " . $approvalScope['sql'] . "
+             ORDER BY r.created_at ASC, r.id ASC LIMIT 100"
+        );
+        $statement->execute($approvalScope['params']);
+        $attendanceApprovals = $statement->fetchAll();
+    }
+
     return [
         'scope' => [
             'attendance' => $attendanceScopeInfo['type'],
@@ -1401,9 +1729,12 @@ function daluyan_workspace_data(array $user, int $days = 30): array
         'periodDays' => $days,
         'attendanceSummary' => [
             'entries' => (int) $summary['entries'],
-            'hours' => round((float) $summary['hours'], 2)
+            'hours' => round((float) $summary['hours'], 2),
+            'pending' => $pendingEntries
         ],
         'attendance' => $attendance,
+        'attendanceApprovals' => $attendanceApprovals,
+        'canReviewAttendance' => $canReviewAttendance,
         'dtnRequests' => $dtnRequests,
         'leaveRequests' => $leaveRequests,
         'commAirsMembers' => $members
@@ -1613,17 +1944,14 @@ function daluyan_review_dtn_request(array $reviewer, int $requestId, string $dec
 
 function daluyan_send_dtn_notification(int $requestId, string $type): bool
 {
-    if (!in_array($type, ['confirmation', 'release', 'rejection'], true)) {
+    if (!in_array($type, ['release', 'rejection'], true)) {
         throw new DomainException('Notification type is invalid.');
     }
     $statement = daluyan_db()->prepare(
         'SELECT request_code AS code, requester_email AS email, requestor_name AS name,
-                requestor_classification AS classification, requestor_position AS position,
-                document_type AS documentType, project_title AS projectTitle, purpose,
+                document_type AS documentType, project_title AS projectTitle,
                 status, assigned_dtn AS assignedDtn, remarks,
-                confirmation_sent_at AS confirmationSentAt, release_sent_at AS releaseSentAt,
-                rejection_sent_at AS rejectionSentAt,
-                created_at AS createdAt
+                release_sent_at AS releaseSentAt, rejection_sent_at AS rejectionSentAt
          FROM dtn_requests WHERE id = :id'
     );
     $statement->execute(['id' => $requestId]);
@@ -1632,12 +1960,10 @@ function daluyan_send_dtn_notification(int $requestId, string $type): bool
         throw new DomainException('DTN request was not found.');
     }
     if (($type === 'release' && $request['status'] !== 'released')
-        || ($type === 'rejection' && $request['status'] !== 'rejected')
-        || ($type === 'confirmation' && !in_array($request['status'], ['pending', 'released', 'rejected'], true))) {
+        || ($type === 'rejection' && $request['status'] !== 'rejected')) {
         throw new DomainException('This notification does not match the request status.');
     }
     $sentAtColumn = [
-        'confirmation' => 'confirmationSentAt',
         'release' => 'releaseSentAt',
         'rejection' => 'rejectionSentAt'
     ][$type];
@@ -1649,14 +1975,10 @@ function daluyan_send_dtn_notification(int $requestId, string $type): bool
     if (!function_exists('mail') || !is_string($sender) || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
         return false;
     }
-    $subject = $type === 'confirmation'
-        ? 'DTN request received: ' . $request['code']
-        : ($type === 'release' ? 'DTN released: ' . $request['assignedDtn'] : 'DTN request update: ' . $request['code']);
-    $body = $type === 'confirmation'
-        ? "Hello {$request['name']},\r\n\r\nA copy of your SSC Document Tracking Number request is below. It is pending Secretariat review.\r\n\r\nRequest reference: {$request['code']}\r\nSubmitted: {$request['createdAt']}\r\nRequestor: {$request['name']}\r\nEmail: {$request['email']}\r\nClassification: {$request['classification']}\r\nPosition: " . (!empty($request['position']) ? $request['position'] : 'Not applicable') . "\r\nDocument type: {$request['documentType']}\r\nProject/activity: {$request['projectTitle']}\r\nPurpose: {$request['purpose']}\r\nPrivacy consent: Acknowledged\r\nStatus: PENDING\r\n\r\nYou will receive another email when the request is released.\r\n"
-        : ($type === 'release'
-            ? "Hello {$request['name']},\r\n\r\nYour SSC Document Tracking Number request has been reviewed and released.\r\n\r\nDocument Tracking Number: {$request['assignedDtn']}\r\nRequest reference: {$request['code']}\r\nDocument: {$request['documentType']}\r\nProject/activity: {$request['projectTitle']}\r\nSecretariat remarks: " . ($request['remarks'] !== '' ? $request['remarks'] : 'None') . "\r\n"
-            : "Hello {$request['name']},\r\n\r\nYour SSC Document Tracking Number request was not approved.\r\n\r\nRequest reference: {$request['code']}\r\nDocument: {$request['documentType']}\r\nProject/activity: {$request['projectTitle']}\r\nSecretariat remarks: " . ($request['remarks'] !== '' ? $request['remarks'] : 'No reason was recorded.') . "\r\n");
+    $subject = $type === 'release' ? 'DTN released: ' . $request['assignedDtn'] : 'DTN request update: ' . $request['code'];
+    $body = $type === 'release'
+        ? "Hello {$request['name']},\r\n\r\nYour SSC Document Tracking Number request has been reviewed and released.\r\n\r\nDocument Tracking Number: {$request['assignedDtn']}\r\nRequest reference: {$request['code']}\r\nDocument: {$request['documentType']}\r\nProject/activity: {$request['projectTitle']}\r\nSecretariat remarks: " . ($request['remarks'] !== '' ? $request['remarks'] : 'None') . "\r\n"
+        : "Hello {$request['name']},\r\n\r\nYour SSC Document Tracking Number request was not approved.\r\n\r\nRequest reference: {$request['code']}\r\nDocument: {$request['documentType']}\r\nProject/activity: {$request['projectTitle']}\r\nSecretariat remarks: " . ($request['remarks'] !== '' ? $request['remarks'] : 'No reason was recorded.') . "\r\n";
     $headers = "From: {$sender}\r\nContent-Type: text/plain; charset=UTF-8";
     // Without a configured transport mail() only raises a warning; treat that as
     // "not sent" so the request still returns to the officer with the retry note
@@ -1664,7 +1986,6 @@ function daluyan_send_dtn_notification(int $requestId, string $type): bool
     $sent = @mail((string) $request['email'], $subject, $body, $headers);
     if ($sent) {
         $field = [
-            'confirmation' => 'confirmation_sent_at',
             'release' => 'release_sent_at',
             'rejection' => 'rejection_sent_at'
         ][$type];
@@ -1675,18 +1996,136 @@ function daluyan_send_dtn_notification(int $requestId, string $type): bool
 
 function daluyan_submit_attendance_entry(array $user, array $officer, string $event, string $venue, string $status): array
 {
-    $statement = daluyan_db()->prepare(
-        "INSERT INTO attendance_entry_requests (officer_id, event_name, venue, duty_action, submitted_by, created_at)
-         VALUES (:officer_id, :event_name, :venue, :duty_action, :submitted_by, UTC_TIMESTAMP())"
+    $connection = daluyan_db();
+    $connection->beginTransaction();
+    try {
+        // A check-out belongs to the shift that is already open, so it closes
+        // the provisional row instead of filing a second entry.
+        if ($status === 'check_out') {
+            daluyan_store_provisional_attendance(
+                $connection, (int) $officer['id'], $event, null, $venue, $status, (int) $user['id'], null
+            );
+            $connection->commit();
+            return ['id' => 0, 'officerName' => $officer['name'], 'officerEmail' => $officer['email'], 'status' => 'pending'];
+        }
+
+        $statement = $connection->prepare(
+            "INSERT INTO attendance_entry_requests (officer_id, event_name, venue, duty_action, submitted_by, created_at)
+             VALUES (:officer_id, :event_name, :venue, :duty_action, :submitted_by, UTC_TIMESTAMP())"
+        );
+        $statement->execute([
+            'officer_id' => $officer['id'],
+            'event_name' => $event,
+            'venue' => $venue,
+            'duty_action' => $status,
+            'submitted_by' => $user['id']
+        ]);
+        $requestId = (int) $connection->lastInsertId();
+        daluyan_store_provisional_attendance(
+            $connection, (int) $officer['id'], $event, null, $venue, $status, (int) $user['id'], $requestId
+        );
+        $connection->commit();
+        return ['id' => $requestId, 'officerName' => $officer['name'], 'officerEmail' => $officer['email'], 'status' => 'pending'];
+    } catch (Throwable $error) {
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
+        throw $error;
+    }
+}
+
+/**
+ * How a duty entry becomes official.
+ *
+ * Every punch and every filed duty entry is written into the attendance log
+ * right away so the officer sees the shift immediately, but the row carries
+ * approval_status = 'pending' until an adviser, higher executive, Secretariat
+ * officer, or CommAIRS reviewer approves it. Reports, statistics, and event
+ * presence counts read the approved rows only, so this fragment keeps that rule
+ * identical in every aggregate.
+ */
+function daluyan_attendance_permanent_sql(string $alias): string
+{
+    return ' AND ' . $alias . ".approval_status = 'approved'";
+}
+
+/**
+ * Write the provisional attendance row behind a duty entry.
+ *
+ * A check-in (or on-call) entry opens a new row and remembers the request that
+ * has to approve it, so the reviewer flips this row instead of inserting a
+ * second one. A check-out closes the officer's open shift in place; a shift
+ * that had already been approved is queued again, because finished hours may
+ * not become official without a fresh decision.
+ */
+function daluyan_store_provisional_attendance(PDO $connection, int $officerId, string $event, ?string $eventIds, string $venue, string $action, int $loggedBy, ?int $requestId): int
+{
+    if ($action === 'check_out') {
+        $statement = $connection->prepare(
+            "SELECT id, check_in_at, approval_status, entry_request_id
+             FROM attendance_records
+             WHERE officer_id = :officer_id AND status = 'checked_in' AND check_out_at IS NULL
+               AND approval_status <> 'rejected'
+             ORDER BY check_in_at DESC, id DESC LIMIT 1 FOR UPDATE"
+        );
+        $statement->execute(['officer_id' => $officerId]);
+        $openEntry = $statement->fetch();
+        if (!is_array($openEntry)) {
+            throw new DomainException('No open check-in was found for this officer.');
+        }
+        $checkOut = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $checkIn = new DateTimeImmutable((string) $openEntry['check_in_at'], new DateTimeZone('UTC'));
+        if ($checkOut < $checkIn) {
+            throw new DomainException('The check-out predates the officer\'s open check-in.');
+        }
+        $hours = round(($checkOut->getTimestamp() - $checkIn->getTimestamp()) / 3600, 2);
+        $approvalStatus = (string) $openEntry['approval_status'];
+        // Only a shift the reviewer already decided goes back to the queue; a
+        // record filed by an import keeps the state it was written with.
+        $requeue = $openEntry['entry_request_id'] !== null && $approvalStatus === 'approved';
+        if ($requeue) {
+            $approvalStatus = 'pending';
+        }
+        $statement = $connection->prepare(
+            'UPDATE attendance_records
+             SET check_out_at = :check_out, status = \'complete\', hours = :hours, approval_status = :approval_status
+             WHERE id = :id'
+        );
+        $statement->execute([
+            'check_out' => $checkOut->format('Y-m-d H:i:s'),
+            'hours' => $hours,
+            'approval_status' => $approvalStatus,
+            'id' => (int) $openEntry['id']
+        ]);
+        if ($requeue) {
+            // The shift goes back to the queue labelled as the closing punch, so
+            // the reviewer reads "check-out" and knows the hours are the decision.
+            $statement = $connection->prepare(
+                "UPDATE attendance_entry_requests
+                 SET status = 'pending', duty_action = 'check_out', reviewed_by = NULL, reviewed_at = NULL
+                 WHERE id = :id"
+            );
+            $statement->execute(['id' => (int) $openEntry['entry_request_id']]);
+        }
+        return (int) $openEntry['id'];
+    }
+
+    $storedStatus = $action === 'check_in' ? 'checked_in' : 'on_call';
+    $statement = $connection->prepare(
+        "INSERT INTO attendance_records
+            (officer_id, event_name, event_ids, venue, status, check_in_at, logged_by, approval_status, entry_request_id)
+         VALUES (:officer_id, :event_name, :event_ids, :venue, :status, UTC_TIMESTAMP(), :logged_by, 'pending', :request_id)"
     );
     $statement->execute([
-        'officer_id' => $officer['id'],
-        'event_name' => $event,
-        'venue' => $venue,
-        'duty_action' => $status,
-        'submitted_by' => $user['id']
+        'officer_id' => $officerId,
+        'event_name' => mb_substr($event, 0, 500),
+        'event_ids' => $eventIds === null || $eventIds === '' ? null : $eventIds,
+        'venue' => mb_substr($venue, 0, 500),
+        'status' => $storedStatus,
+        'logged_by' => $loggedBy,
+        'request_id' => $requestId
     ]);
-    return ['id' => (int) daluyan_db()->lastInsertId(), 'officerName' => $officer['name'], 'officerEmail' => $officer['email'], 'status' => 'pending'];
+    return (int) $connection->lastInsertId();
 }
 
 function daluyan_apply_approved_attendance_entry(PDO $connection, array $request, int $reviewerId): void
@@ -1742,6 +2181,9 @@ function daluyan_apply_approved_attendance_entry(PDO $connection, array $request
 
 function daluyan_review_attendance_entry(array $reviewer, int $requestId, string $decision): array
 {
+    if (!daluyan_can_review_attendance($reviewer)) {
+        throw new DomainException('You do not have permission to review attendance entries.');
+    }
     $connection = daluyan_db();
     $scope = daluyan_scope_predicate($reviewer, 'attendance', 'r.officer_id');
     $connection->beginTransaction();
@@ -1761,7 +2203,29 @@ function daluyan_review_attendance_entry(array $reviewer, int $requestId, string
         }
 
         if ($decision === 'approved') {
-            daluyan_apply_approved_attendance_entry($connection, $request, (int) $reviewer['id']);
+            // A punch already wrote the provisional row, so approval makes that
+            // row official instead of inserting a duplicate. Imported requests
+            // carry no linked row and still build theirs here.
+            $statement = $connection->prepare(
+                'SELECT id FROM attendance_records WHERE entry_request_id = :request_id FOR UPDATE'
+            );
+            $statement->execute(['request_id' => $requestId]);
+            $recordId = $statement->fetchColumn();
+            if ($recordId !== false) {
+                $statement = $connection->prepare(
+                    "UPDATE attendance_records SET approval_status = 'approved', logged_by = :logged_by WHERE id = :id"
+                );
+                $statement->execute(['logged_by' => (int) $reviewer['id'], 'id' => (int) $recordId]);
+            } else {
+                daluyan_apply_approved_attendance_entry($connection, $request, (int) $reviewer['id']);
+            }
+        } else {
+            // A rejected entry leaves the log so it can never be counted, but
+            // the request row keeps the decision in the archive.
+            $statement = $connection->prepare(
+                "UPDATE attendance_records SET approval_status = 'rejected' WHERE entry_request_id = :request_id"
+            );
+            $statement->execute(['request_id' => $requestId]);
         }
 
         $statement = $connection->prepare(
@@ -1874,9 +2338,9 @@ function daluyan_active_duty_events(array $user): array
 /**
  * The state the member duty clock renders.
  *
- * A punch only becomes an attendance record once a reviewer approves it, so the
- * state reports the officer's open shift, the punches still waiting for approval
- * and the events happening right now.
+ * A punch is stored in the attendance log immediately as a provisional row, so
+ * the state reports the officer's open shift, the punches still waiting for
+ * approval and the events happening right now.
  */
 function daluyan_attendance_clock_state(array $user): array
 {
@@ -1885,6 +2349,7 @@ function daluyan_attendance_clock_state(array $user): array
         "SELECT id, event_name, event_ids, venue, check_in_at
          FROM attendance_records
          WHERE officer_id = :officer_id AND status = 'checked_in' AND check_out_at IS NULL
+           AND approval_status <> 'rejected'
          ORDER BY check_in_at DESC, id DESC LIMIT 1"
     );
     $statement->execute(['officer_id' => (int) $user['id']]);
@@ -1926,11 +2391,12 @@ function daluyan_attendance_clock_state(array $user): array
 }
 
 /**
- * Queue a one-click time in or time out for the signed-in officer.
+ * Record a one-click time in or time out for the signed-in officer.
  *
  * The active events are resolved again here, so a stale browser tab cannot punch
- * into an event that has already ended. A time out reuses the open shift's label,
- * which keeps the closing punch a single click.
+ * into an event that has already ended. The punch is written to the attendance
+ * log at once as a provisional row; a time out closes the open shift in place
+ * and reuses its label, which keeps the closing punch a single click.
  */
 function daluyan_punch_attendance(array $user, string $action, array $eventIds): array
 {
@@ -1984,23 +2450,49 @@ function daluyan_punch_attendance(array $user, string $action, array $eventIds):
     }
 
     $connection = daluyan_db();
-    $statement = $connection->prepare(
-        "INSERT INTO attendance_entry_requests (officer_id, event_name, event_ids, venue, duty_action, submitted_by, created_at)
-         VALUES (:officer_id, :event_name, :event_ids, :venue, :duty_action, :submitted_by, UTC_TIMESTAMP())"
-    );
-    $statement->execute([
-        'officer_id' => (int) $user['id'],
-        'event_name' => mb_substr($label, 0, 500),
-        'event_ids' => $eventIds === [] ? null : implode(',', $eventIds),
-        'venue' => mb_substr($venue, 0, 500),
-        'duty_action' => $action,
-        'submitted_by' => (int) $user['id']
-    ]);
+    $connection->beginTransaction();
+    try {
+        // Only the opening punch files a request; the closing punch decides the
+        // shift that is already queued.
+        $requestId = null;
+        if ($action === 'check_in') {
+            $statement = $connection->prepare(
+                "INSERT INTO attendance_entry_requests (officer_id, event_name, event_ids, venue, duty_action, submitted_by, created_at)
+                 VALUES (:officer_id, :event_name, :event_ids, :venue, :duty_action, :submitted_by, UTC_TIMESTAMP())"
+            );
+            $statement->execute([
+                'officer_id' => (int) $user['id'],
+                'event_name' => mb_substr($label, 0, 500),
+                'event_ids' => $eventIds === [] ? null : implode(',', $eventIds),
+                'venue' => mb_substr($venue, 0, 500),
+                'duty_action' => $action,
+                'submitted_by' => (int) $user['id']
+            ]);
+            $requestId = (int) $connection->lastInsertId();
+        }
+        daluyan_store_provisional_attendance(
+            $connection,
+            (int) $user['id'],
+            $label,
+            $eventIds === [] ? null : implode(',', $eventIds),
+            $venue,
+            $action,
+            (int) $user['id'],
+            $requestId
+        );
+        $connection->commit();
+    } catch (Throwable $error) {
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
+        throw $error;
+    }
 
     return [
-        'message' => ($action === 'check_in' ? 'Time in' : 'Time out') . ' recorded for ' . $label . '. It is waiting for approval.',
+        'message' => ($action === 'check_in' ? 'Time in' : 'Time out') . ' recorded for ' . $label
+            . '. It is in your log, and becomes an official record once it is approved.',
         'request' => [
-            'id' => (int) $connection->lastInsertId(),
+            'id' => (int) ($requestId ?? 0),
             'action' => $action,
             'event' => $label,
             'venue' => $venue
@@ -2046,7 +2538,14 @@ function daluyan_leave_review_scope(array $user): array
     }
     if (daluyan_user_can($user, 'leave.review_committee')) {
         $committees = array_values(array_unique(array_filter($user['assignments'] ?? [], 'is_string')));
-        return ['type' => 'committee', 'committees' => $committees, 'userId' => (int) $user['id']];
+        return [
+            'type' => 'committee',
+            'committees' => $committees,
+            'userId' => (int) $user['id'],
+            // A committee lead reviews the co-heads and the members who file
+            // under the committee; the executives' leave belongs elsewhere.
+            'hideExecutives' => daluyan_hides_executive_records($user)
+        ];
     }
     return ['type' => 'self', 'committees' => [], 'userId' => (int) $user['id']];
 }
@@ -2067,7 +2566,15 @@ function daluyan_leave_review_predicate(array $scope, string $alias = 'l', strin
             $placeholders[] = ':' . $key;
             $params[$key] = $committee;
         }
-        return ['sql' => $alias . '.committee_key IN (' . implode(', ', $placeholders) . ')', 'params' => $params];
+        $sql = $alias . '.committee_key IN (' . implode(', ', $placeholders) . ')';
+        if ($scope['hideExecutives'] ?? false) {
+            $owner = $prefix . '_owner';
+            $sql .= ' AND NOT EXISTS (SELECT 1 FROM users ' . $owner
+                . ' WHERE ' . $owner . '.id = ' . $alias . '.officer_id'
+                . ' AND (' . $owner . '.role_key IN (\'executive\', \'higher_executive\', \'adviser\')'
+                . ' OR ' . $owner . '.directory_category = \'Executives\'))';
+        }
+        return ['sql' => $sql, 'params' => $params];
     }
     $key = $prefix . '_user_id';
     return ['sql' => $alias . '.officer_id = :' . $key, 'params' => [$key => (int) $scope['userId']]];
@@ -2155,7 +2662,15 @@ function daluyan_sidebar_request_counts(array $user): array
         $counts['fund'] = (int) $connection->query("SELECT COUNT(*) FROM fund_requests WHERE status = 'pending'")->fetchColumn();
     }
     if (!daluyan_is_executive_workspace_user($user)) {
-        // CommFIMA-only reviewers hold the fund queue and nothing else.
+        // CommFIMA-only reviewers hold the fund queue and nothing else; the
+        // Secretariat, CommAIRS, and committee leads still count the duty
+        // entries they may decide from their own approvals tab.
+        if (daluyan_can_review_attendance($user)) {
+            $predicate = daluyan_scope_predicate($user, 'attendance', 'r.officer_id');
+            $statement = $connection->prepare("SELECT COUNT(*) FROM attendance_entry_requests r WHERE r.status = 'pending' AND " . $predicate['sql']);
+            $statement->execute($predicate['params']);
+            $counts['attendance'] = (int) $statement->fetchColumn();
+        }
         return $counts;
     }
 
@@ -2288,7 +2803,7 @@ function daluyan_archive_documents(array $user, int $limit = 300): array
                     'kind' => 'dtn-notify',
                     'id' => (int) $row['id'],
                     'type' => $row['status'] === 'released' ? 'release' : 'rejection',
-                    'label' => $row['status'] === 'released' ? 'Resend release email' : 'Resend rejection email'
+                    'label' => $row['status'] === 'released' ? 'Resend Release Email' : 'Resend Rejection Email'
                 ];
             }
         }
@@ -2339,7 +2854,7 @@ function daluyan_archive_documents(array $user, int $limit = 300): array
     $statement->execute();
     foreach ($statement->fetchAll() as $row) {
         $action = (string) $row['dutyAction'];
-        $actionLabel = $action === 'check_in' ? 'Check-in' : ($action === 'check_out' ? 'Check-out' : 'On call');
+        $actionLabel = $action === 'check_in' ? 'Check-In' : ($action === 'check_out' ? 'Check-Out' : 'On Call');
         $documents[] = [
             'type' => 'Attendance', 'typeKey' => 'attendance',
             'reference' => sprintf('DUTY-%05d', (int) $row['id']),
@@ -2427,7 +2942,7 @@ function daluyan_archive_documents(array $user, int $limit = 300): array
                 'actions' => $row['notificationEmailStatus'] === 'sent' ? [] : [[
                     'kind' => 'fund-retry',
                     'href' => 'executive/fund-requests/' . $fundId . '/retry-email',
-                    'label' => 'Resend decision email'
+                    'label' => 'Resend Decision Email'
                 ]]
             ];
         }
@@ -2937,7 +3452,7 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
                 COALESCE(SUM(CASE WHEN a.status = 'checked_in' THEN 1 ELSE 0 END), 0) AS openEntries,
                 COALESCE(SUM(CASE WHEN a.status = 'on_call' THEN 1 ELSE 0 END), 0) AS onCallEntries
          FROM attendance_records a
-         WHERE a.check_in_at >= :since AND " . $attendanceScope['sql'] . $attendanceEventFilter
+         WHERE a.check_in_at >= :since AND " . $attendanceScope['sql'] . $attendanceEventFilter . daluyan_attendance_permanent_sql('a')
     );
     $statement->execute($attendanceParams);
     $summary = $statement->fetch() ?: [
@@ -2972,7 +3487,7 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
          LEFT JOIN user_committees primary_committee
              ON primary_committee.user_id = trend_attendance.officer_id AND primary_committee.is_primary = 1
          LEFT JOIN committees c ON c.committee_key = primary_committee.committee_key
-         WHERE trend_attendance.check_in_at >= :trend_attendance_since AND " . $trendAttendanceScope['sql'] . $trendEventFilter . "
+         WHERE trend_attendance.check_in_at >= :trend_attendance_since AND " . $trendAttendanceScope['sql'] . $trendEventFilter . daluyan_attendance_permanent_sql('trend_attendance') . "
          UNION ALL
          SELECT 'dtn' AS activity_kind,
                 COALESCE(c.committee_key, trend_dtn.committee_key, '') AS committee_key,
@@ -3078,7 +3593,7 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
     $statement = $connection->prepare(
         'SELECT DATE(a.check_in_at) AS activityDate, COUNT(*) AS entries, COALESCE(SUM(a.hours), 0) AS hours
          FROM attendance_records a
-         WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql'] . $attendanceEventFilter . '
+         WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql'] . $attendanceEventFilter . daluyan_attendance_permanent_sql('a') . '
          GROUP BY DATE(a.check_in_at) ORDER BY activityDate ASC'
     );
     $statement->execute($attendanceParams);
@@ -3092,7 +3607,7 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
         'SELECT a.event_name AS event, COUNT(*) AS entries, COUNT(DISTINCT a.officer_id) AS officers,
                 COALESCE(SUM(a.hours), 0) AS hours
          FROM attendance_records a
-         WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql'] . $attendanceEventFilter . '
+         WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql'] . $attendanceEventFilter . daluyan_attendance_permanent_sql('a') . '
          GROUP BY a.event_name ORDER BY hours DESC, entries DESC, event ASC LIMIT 8'
     );
     $statement->execute($attendanceParams);
@@ -3131,7 +3646,7 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
                 d.requestor_classification AS classification, d.requestor_position AS position,
                 COALESCE(c.full_title, d.committee_key, d.requestor_classification) AS committee,
                 d.requester_email AS requesterEmail, d.status, d.remarks,
-                d.confirmation_sent_at AS confirmationSentAt, d.release_sent_at AS releaseSentAt,
+                d.release_sent_at AS releaseSentAt,
                 d.created_at AS createdAt
          FROM dtn_requests d
          LEFT JOIN committees c ON c.committee_key = d.committee_key
@@ -3148,7 +3663,7 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
         $eventOptionSet = [];
         $managedEventScope = daluyan_event_scope_predicate($user);
         $eventOptionQueries = [
-            ['SELECT DISTINCT a.event_name AS event FROM attendance_records a WHERE ' . $attendanceScope['sql'], $attendanceScope['params']],
+            ['SELECT DISTINCT a.event_name AS event FROM attendance_records a WHERE ' . $attendanceScope['sql'] . daluyan_attendance_permanent_sql('a'), $attendanceScope['params']],
             ["SELECT DISTINCT r.event_name AS event FROM attendance_entry_requests r WHERE r.status = 'pending' AND " . $attendanceApprovalScope['sql'], $attendanceApprovalScope['params']],
             ['SELECT e.event_name AS event FROM duty_events e WHERE ' . $managedEventScope['sql'], $managedEventScope['params']]
         ];
@@ -3174,7 +3689,7 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
              JOIN users u ON u.id = a.officer_id
              LEFT JOIN user_committees uc ON uc.user_id = u.id AND uc.is_primary = 1
              LEFT JOIN committees c ON c.committee_key = uc.committee_key
-             WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql'] . $attendanceEventFilter . '
+             WHERE a.check_in_at >= :since AND ' . $attendanceScope['sql'] . $attendanceEventFilter . daluyan_attendance_permanent_sql('a') . '
              ORDER BY a.check_in_at DESC, a.id DESC LIMIT 100'
         );
         $statement->execute($attendanceParams);
@@ -3202,11 +3717,11 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
                      WHERE event_attendance.event_name = e.event_name AND event_attendance.venue = e.venue
                        AND DATE(DATE_ADD(event_attendance.check_in_at, INTERVAL 8 HOUR)) = e.event_date
                        AND event_attendance.status IN (\'checked_in\', \'complete\')
-                       AND ' . $eventAttendanceScope['sql'] . ') AS presentLate,
+                       AND ' . $eventAttendanceScope['sql'] . daluyan_attendance_permanent_sql('event_attendance') . ') AS presentLate,
                     (SELECT MAX(event_activity.check_in_at) FROM attendance_records event_activity
                      WHERE event_activity.event_name = e.event_name AND event_activity.venue = e.venue
                        AND DATE(DATE_ADD(event_activity.check_in_at, INTERVAL 8 HOUR)) = e.event_date
-                       AND ' . $eventActivityScope['sql'] . ') AS lastActivity
+                       AND ' . $eventActivityScope['sql'] . daluyan_attendance_permanent_sql('event_activity') . ') AS lastActivity
              FROM duty_events e
              WHERE ' . $managedEventScope['sql'] . '
              ORDER BY e.event_date DESC, e.event_name ASC LIMIT 100'
@@ -3239,7 +3754,7 @@ function daluyan_dashboard_stats(int $days, array $user, ?string $event = null, 
                     COUNT(DISTINCT CASE WHEN a.status IN (\'checked_in\', \'complete\') THEN a.officer_id END) AS presentLate,
                     MAX(a.check_in_at) AS lastActivity
              FROM attendance_records a
-             WHERE ' . $legacyAttendanceScope['sql'] . '
+             WHERE ' . $legacyAttendanceScope['sql'] . daluyan_attendance_permanent_sql('a') . '
                AND NOT EXISTS (
                    SELECT 1 FROM duty_events existing_event
                    WHERE existing_event.event_name = a.event_name
@@ -3424,8 +3939,12 @@ function daluyan_set_user_password(string $email, string $password, bool $onlyPe
     if ($onlyPending && !empty($user['passwordHash'])) {
         return 'already_active';
     }
-    $statement = daluyan_db()->prepare('UPDATE users SET password_hash = :password_hash, active = 1 WHERE id = :id');
-    $statement->execute(['password_hash' => password_hash($password, PASSWORD_DEFAULT), 'id' => $user['id']]);
+    $statement = daluyan_db()->prepare('UPDATE users SET password_hash = :password_hash, password_issued = :password_issued, active = 1 WHERE id = :id');
+    $statement->execute([
+        'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+        'password_issued' => daluyan_password_seal($password),
+        'id' => $user['id']
+    ]);
     return $onlyPending ? 'activated' : 'updated';
 }
 
@@ -3441,8 +3960,8 @@ function daluyan_add_user(string $email, string $name, string $role, string $pas
     $connection = daluyan_db();
     $connection->beginTransaction();
     try {
-    $statement = daluyan_db()->prepare('INSERT INTO users (name, email, role_key, position, directory_category, directory_visible, password_hash, active) VALUES (:name, :email, :role, :position, :category, 0, :password_hash, 1)');
-    $statement->execute(['name' => $name, 'email' => strtolower($email), 'role' => $role, 'position' => ucfirst($role), 'category' => ucfirst($role), 'password_hash' => password_hash($password, PASSWORD_DEFAULT)]);
+    $statement = daluyan_db()->prepare('INSERT INTO users (name, email, role_key, position, directory_category, directory_visible, password_hash, password_issued, active) VALUES (:name, :email, :role, :position, :category, 0, :password_hash, :password_issued, 1)');
+    $statement->execute(['name' => $name, 'email' => strtolower($email), 'role' => $role, 'position' => ucfirst($role), 'category' => ucfirst($role), 'password_hash' => password_hash($password, PASSWORD_DEFAULT), 'password_issued' => daluyan_password_seal($password)]);
         $userId = (int) $connection->lastInsertId();
         if ($committee !== null) {
             $assignment = $connection->prepare('INSERT INTO user_committees (user_id, committee_key, is_primary) VALUES (:user_id, :committee, 1)');

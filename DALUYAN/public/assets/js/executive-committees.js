@@ -18,6 +18,8 @@
   const modal = byId('account-modal');
   const form = byId('account-form');
   const formError = byId('account-form-error');
+  const modalTitle = byId('account-modal-title');
+  const modalEyebrow = byId('account-modal-eyebrow');
   const nameField = byId('account-name');
   const emailField = byId('account-email');
   const roleField = byId('account-role');
@@ -25,7 +27,11 @@
   const committeeField = byId('account-committee-field');
   const committeeSelect = byId('account-committee');
   const adviserNote = byId('account-adviser-note');
+  const selfNote = byId('account-self-note');
   const passwordField = byId('account-password');
+  const passwordToggle = byId('account-password-toggle');
+  const passwordLabel = byId('account-password-label');
+  const passwordHint = byId('account-password-hint');
   const saveButton = byId('account-save');
 
   // The full committee roster arrives from the page so the filter can name a
@@ -39,10 +45,17 @@
   let currentAccountId = null;
   let canManage = page.dataset.canManage === '1';
   let feedbackTimer = null;
-  // The add form and the bulk switch each hold their own write, so the page
-  // disables them one at a time instead of sharing the per-row lock.
+  // The dialog serves both writes: null creates an account, an id edits that
+  // account's profile. The add form and the bulk switch each hold their own
+  // write, so the page disables them one at a time instead of sharing the
+  // per-row lock.
+  let editingId = null;
   let creating = false;
   let activating = false;
+  // The credential the edited account already carries. It fills the password
+  // field so the adviser can reveal and re-share it, and it lets the dialog
+  // tell an untouched value apart from a replacement.
+  let issuedPassword = '';
   // Buttons stay disabled while their own request is in flight so a double
   // click cannot race two opposite writes for the same account.
   const saving = new Set();
@@ -90,13 +103,20 @@
     committeeFilter.value = options.some(option => option.value === selected) ? selected : '';
   }
 
+  function editButton(account, busy) {
+    return `<button type="button" class="action-button account-edit" data-account-edit
+      data-account-id="${account.id}" aria-label="Edit profile for ${safe(account.name)}"${busy ? ' disabled' : ''}><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>`;
+  }
+
   function accessCell(account) {
     const tag = `<span class="status-tag${account.active ? ' is-complete' : ' is-pending'}">${account.active ? 'Active' : 'Inactive'}</span>`;
     if (!canManage) return tag;
-    if (account.id === currentAccountId) {
-      return `${tag}<span class="ml-2 text-[10px] text-slate-500">Signed-in account</span>`;
-    }
     const busy = saving.has(account.id);
+    // The signed-in account keeps its profile editable but offers no switch or
+    // delete, so an operator cannot lock themselves out from this tab.
+    if (account.id === currentAccountId) {
+      return `${tag}${editButton(account, busy)}<span class="ml-2 text-[10px] text-slate-500">Signed-in account</span>`;
+    }
     const label = busy
       ? 'Updating...'
       : `${account.active ? '<i class="fa-solid fa-toggle-on" aria-hidden="true"></i> Inactivate' : '<i class="fa-solid fa-toggle-off" aria-hidden="true"></i> Activate'}`;
@@ -105,7 +125,7 @@
     const remove = `<button type="button" class="action-button account-remove" data-account-remove
       data-account-id="${account.id}" aria-label="Remove ${safe(account.name)}"${busy ? ' disabled' : ''}><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>`;
     return `<button type="button" class="action-button activation-toggle ${account.active ? 'is-active' : 'is-inactive'}"
-      data-account-toggle data-account-id="${account.id}" data-account-active="${account.active ? '1' : '0'}"${busy ? ' disabled' : ''}>${label}</button>${remove}`;
+      data-account-toggle data-account-id="${account.id}" data-account-active="${account.active ? '1' : '0'}"${busy ? ' disabled' : ''}>${label}</button>${editButton(account, busy)}${remove}`;
   }
 
   function render() {
@@ -183,11 +203,84 @@
     }
   }
 
-  function openModal() {
+  // The eye button flips the field between its masked and readable state and
+  // updates the label and icon so the next click is always announced.
+  function setPasswordVisible(visible) {
+    if (!passwordField || !passwordToggle) return;
+    passwordField.type = visible ? 'text' : 'password';
+    passwordToggle.setAttribute('aria-pressed', String(visible));
+    const label = visible ? 'Hide Password' : 'Show Password';
+    passwordToggle.setAttribute('aria-label', label);
+    passwordToggle.title = label;
+    passwordToggle.innerHTML = `<i class="fa-regular ${visible ? 'fa-eye-slash' : 'fa-eye'}" aria-hidden="true"></i>`;
+  }
+
+  function setSaveLabel(editing, busy = false) {
+    if (!saveButton) return;
+    const icon = busy ? 'fa-spinner fa-spin' : (editing ? 'fa-floppy-disk' : 'fa-user-plus');
+    const text = busy ? (editing ? 'Saving...' : 'Creating...') : (editing ? 'Save Changes' : 'Create Account');
+    saveButton.innerHTML = `<i class="fa-solid ${icon}" aria-hidden="true"></i>${text}`;
+  }
+
+  // The dialog carries its own copy per mode: the same fields add an account or
+  // rewrite one, and only the create mode requires a password.
+  function applyMode(editing) {
+    if (modalEyebrow) modalEyebrow.textContent = editing ? 'Council profile' : 'Council roster';
+    if (modalTitle) modalTitle.textContent = editing ? 'Edit Council Profile' : 'Add Council Account';
+    if (passwordField) passwordField.required = !editing;
+    if (passwordLabel) passwordLabel.textContent = editing ? 'Password' : 'Initial password';
+    if (passwordHint) {
+      passwordHint.textContent = !editing
+        ? '12 to 72 characters. Share it with the officer so they can sign in.'
+        : (issuedPassword !== ''
+          ? 'The current password opens here masked. Reveal it to share, or type a new one; 12 to 72 characters.'
+          : 'No password is recorded for this account yet. Set one here; 12 to 72 characters.');
+    }
+    setSaveLabel(editing);
+  }
+
+  function openModal(account = null) {
     if (!modal || !form) return;
     form.reset();
     setFormError('');
-    if (roleField) {
+    editingId = account ? account.id : null;
+    const editing = editingId !== null;
+    // The credential the account already carries opens in the field, so the
+    // adviser can reveal and re-share it; typing over it replaces it.
+    issuedPassword = editing && typeof account.password === 'string' ? account.password : '';
+    if (passwordField) passwordField.value = issuedPassword;
+    setPasswordVisible(false);
+    applyMode(editing);
+
+    if (emailField) emailField.disabled = false;
+    if (roleField) roleField.disabled = false;
+    if (selfNote) selfNote.classList.add('hidden');
+
+    if (account) {
+      if (nameField) nameField.value = account.name;
+      if (emailField) emailField.value = account.email;
+      if (roleField) roleField.value = account.roleKey;
+      if (positionField) positionField.value = account.position;
+      if (committeeSelect) {
+        const key = account.committeeKey || '';
+        // A seat the page markup never offered still has to show as the
+        // selected one, or saving the dialog would silently re-seat the officer.
+        if (key && !Array.from(committeeSelect.options).some(option => option.value === key)) {
+          const extra = document.createElement('option');
+          extra.value = key;
+          extra.textContent = account.committee || key;
+          committeeSelect.appendChild(extra);
+        }
+        committeeSelect.value = key;
+      }
+      // The session is keyed by this account's email and role, so the server
+      // refuses those two fields on the signed-in row; the form follows suit.
+      if (account.id === currentAccountId) {
+        if (emailField) emailField.disabled = true;
+        if (roleField) roleField.disabled = true;
+        if (selfNote) selfNote.classList.remove('hidden');
+      }
+    } else if (roleField) {
       const regular = Array.from(roleField.options).find(option => option.value !== 'adviser');
       if (regular) roleField.value = regular.value;
     }
@@ -199,6 +292,12 @@
 
   function closeModal() {
     if (!modal) return;
+    editingId = null;
+    issuedPassword = '';
+    // The dialog always reopens masked, so a shared screen never shows the
+    // password the operator just closed.
+    if (passwordField) passwordField.value = '';
+    setPasswordVisible(false);
     modal.classList.add('hidden');
     modal.classList.remove('flex');
   }
@@ -218,9 +317,9 @@
       });
       const removed = result.account;
       if (!removed || !removed.id) throw new Error('The account removal returned an invalid response.');
-      accounts = accounts.filter(item => item.id !== removed.id);
-      updateCommitteeOptions();
-      setFeedback(`${removed.name} was removed from the council roster.`, 'success');
+      // The roster, counters, and badges are server-rendered, so the page
+      // reloads once the account is actually off it.
+      window.execDashboardReload(`${removed.name} was removed from the council roster.`);
     } catch (error) {
       setFeedback(error.message || 'Unable to remove the account.', 'error');
     } finally {
@@ -230,6 +329,13 @@
   }
 
   rows.addEventListener('click', async event => {
+    const editAction = event.target.closest('[data-account-edit]');
+    if (editAction) {
+      if (editAction.disabled) return;
+      const account = accounts.find(item => item.id === Number(editAction.dataset.accountId));
+      if (account) openModal(account);
+      return;
+    }
     const removeButton = event.target.closest('[data-account-remove]');
     if (removeButton) {
       if (removeButton.disabled) return;
@@ -251,9 +357,9 @@
       });
       const updated = result.account;
       if (!updated || typeof updated.active !== 'boolean') throw new Error('The account update returned an invalid response.');
-      accounts = accounts.map(item => item.id === updated.id ? { ...item, active: updated.active } : item);
-      if (errorBox) errorBox.classList.add('hidden');
-      setFeedback(`${updated.name} is now ${updated.active ? 'active and can sign in' : 'inactive and cannot sign in'}.`, 'success');
+      // The roster, counters, and badges are server-rendered, so the page
+      // reloads once the new status is saved.
+      window.execDashboardReload(`${updated.name} is now ${updated.active ? 'active and can sign in' : 'inactive and cannot sign in'}.`);
     } catch (error) {
       setFeedback(error.message || 'Unable to update the account status.', 'error');
     } finally {
@@ -262,9 +368,17 @@
     }
   });
 
-  if (addButton) addButton.addEventListener('click', openModal);
+  if (addButton) addButton.addEventListener('click', () => openModal());
 
   if (roleField) roleField.addEventListener('change', syncRoleFields);
+
+  // The same toggle serves both modes: it reveals whatever the field holds,
+  // whether that is the credential already issued or a new one being typed.
+  if (passwordToggle) {
+    passwordToggle.addEventListener('click', () => {
+      setPasswordVisible(passwordField ? passwordField.type === 'password' : false);
+    });
+  }
 
   if (modal) {
     modal.addEventListener('click', event => {
@@ -280,8 +394,11 @@
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (creating) return;
+      const editing = editingId;
       if (!canManage) {
-        setFormError('Only the adviser and the higher executives may add accounts.');
+        setFormError(editing === null
+          ? 'Only the adviser and the higher executives may add accounts.'
+          : 'Only the adviser and the higher executives may edit accounts.');
         return;
       }
       const payload = {
@@ -292,45 +409,50 @@
         committee: committeeSelect && !committeeSelect.disabled ? committeeSelect.value : '',
         password: passwordField ? passwordField.value : ''
       };
-      if (!payload.name || !payload.email || !payload.position) {
+      if (payload.name === '' || payload.email === '' || payload.position === '') {
         setFormError('Enter the full name, university email, and position.');
         return;
       }
-      if (payload.password.length < 12) {
+      // The add form must carry a credential; an edit opens on the credential
+      // already issued, so only a replacement is held to the length rule and
+      // an untouched or cleared field keeps the password already stored.
+      if (editing === null && payload.password.length < 12) {
         setFormError('The initial password must be 12 to 72 characters.');
         return;
       }
-      if (payload.role !== 'adviser' && !payload.committee) {
+      if (editing !== null && payload.password !== issuedPassword && payload.password !== '' && payload.password.length < 12) {
+        setFormError('A new password must be 12 to 72 characters.');
+        return;
+      }
+      if (payload.role !== 'adviser' && payload.committee === '') {
         setFormError('Choose the committee the officer sits on.');
         return;
       }
+      if (editing !== null) payload.id = editing;
 
       creating = true;
       setFormError('');
-      if (saveButton) {
-        saveButton.disabled = true;
-        saveButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>Creating...';
-      }
+      if (saveButton) saveButton.disabled = true;
+      setSaveLabel(editing !== null, true);
       try {
-        const result = await window.execDashboardRequest('account-create', {
+        const result = await window.execDashboardRequest(editing === null ? 'account-create' : 'account-update', {
           method: 'POST',
           body: JSON.stringify(payload)
         });
-        const created = result.account;
-        if (!created || !created.id) throw new Error('The account form returned an invalid response.');
+        const saved = result.account;
+        if (!saved || !saved.id) throw new Error('The account form returned an invalid response.');
         closeModal();
-        setFeedback(`${created.name} was added to ${created.committee} and can sign in.`, 'success');
-        // The roster is ordered by committee on the server, so reload it rather
-        // than guessing where the new row belongs.
-        await loadAccounts();
+        // The roster and counters are server-rendered, so the page reloads with
+        // the saved account instead of patching the row in place.
+        window.execDashboardReload(editing === null
+          ? `${saved.name} was added to ${saved.committee} and can sign in.`
+          : `${saved.name}'s profile was updated${saved.passwordChanged ? ' and the new password is ready to share' : ''}.`);
       } catch (error) {
-        setFormError(error.message || 'Unable to add the account.');
+        setFormError(error.message || (editing === null ? 'Unable to add the account.' : 'Unable to save the profile.'));
       } finally {
         creating = false;
-        if (saveButton) {
-          saveButton.disabled = false;
-          saveButton.innerHTML = '<i class="fa-solid fa-user-plus" aria-hidden="true"></i>Create account';
-        }
+        if (saveButton) saveButton.disabled = false;
+        setSaveLabel(editing !== null);
       }
     });
   }
@@ -353,8 +475,9 @@
           method: 'POST',
           body: JSON.stringify({})
         });
-        accounts = accounts.map(account => ({ ...account, active: true }));
-        setFeedback(`${result.activated} account${result.activated === 1 ? ' was' : 's were'} activated; all ${result.total} council accounts can now sign in.`, 'success');
+        // The roster, counters, and badges are server-rendered, so the page
+        // reloads once the bulk activation is saved.
+        window.execDashboardReload(`${result.activated} account${result.activated === 1 ? ' was' : 's were'} activated; all ${result.total} council accounts can now sign in.`);
       } catch (error) {
         setFeedback(error.message || 'Unable to activate the accounts.', 'error');
       } finally {

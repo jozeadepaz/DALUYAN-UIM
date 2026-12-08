@@ -45,9 +45,9 @@ sort($eventChoices, SORT_NATURAL | SORT_FLAG_CASE);
     <h1>Fund Request <span class="grad-brand">Review</span></h1>
   </div>
   <div class="flex flex-wrap gap-2">
-    <button type="button" data-mechanism="fund" class="action-button is-warm"><i class="fa-solid fa-file-signature" aria-hidden="true"></i>File fund request</button>
+    <button type="button" data-mechanism="fund" class="action-button is-warm"><i class="fa-solid fa-file-signature" aria-hidden="true"></i>File Fund Request</button>
     <?php if ($canImportFundRequests): ?>
-    <button type="button" data-mechanism-import="fund" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import fund Excel</button>
+    <button type="button" data-mechanism-import="fund" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Fund Excel</button>
     <?php endif ?>
   </div>
 </section>
@@ -59,7 +59,7 @@ sort($eventChoices, SORT_NATURAL | SORT_FLAG_CASE);
 <section class="stats" aria-label="Fund request summary">
   <article class="panel stat">
     <span class="stat-icon"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i></span>
-    <div><p class="stat-label">Awaiting review</p><p class="stat-value"><?= $counts['pending'] ?></p></div>
+    <div><p class="stat-label">Awaiting Review</p><p class="stat-value"><?= $counts['pending'] ?></p></div>
   </article>
   <article class="panel stat">
     <span class="stat-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span>
@@ -114,7 +114,7 @@ sort($eventChoices, SORT_NATURAL | SORT_FLAG_CASE);
           <span class="subtle"><?= esc($request['request_code']) ?></span>
           <p class="mt-1 text-lg font-semibold leading-tight">₱<?= number_format((float) $request['total_amount'], 2) ?></p>
         </div>
-        <span class="status-tag <?= esc($style[0]) ?>"><i class="fa-solid <?= esc($style[1]) ?> mr-1.5" aria-hidden="true"></i><?= esc(ucfirst($status)) ?></span>
+        <span class="status-tag <?= esc($style[0]) ?>"><i class="fa-solid <?= esc($style[1]) ?> mr-1.5" aria-hidden="true"></i><?= esc(daluyan_start_case($status)) ?></span>
       </header>
 
       <div class="flex items-start gap-3">
@@ -129,7 +129,7 @@ sort($eventChoices, SORT_NATURAL | SORT_FLAG_CASE);
         <div class="flex justify-between gap-3"><dt class="text-slate-500">Project head</dt><dd class="text-right text-slate-300"><?= esc($request['project_head_name']) ?>, <?= esc($request['project_head_position']) ?></dd></div>
         <div class="flex justify-between gap-3"><dt class="text-slate-500">Submitted by</dt><dd class="truncate text-right text-slate-300"><?= esc($request['submitter_email']) ?></dd></div>
         <div class="flex justify-between gap-3"><dt class="text-slate-500">Submitted</dt><dd class="text-right"><?= esc($request['created_at']) ?></dd></div>
-        <div class="flex justify-between gap-3"><dt class="text-slate-500">Emails</dt><dd class="text-right">Confirmation: <?= esc($request['confirmation_email_status']) ?> · Decision: <?= esc($request['notification_email_status']) ?></dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">Emails</dt><dd class="text-right">Confirmation: <?= esc(daluyan_start_case((string) $request['confirmation_email_status'])) ?> · Decision: <?= esc(daluyan_start_case((string) $request['notification_email_status'])) ?></dd></div>
       </dl>
 
       <div class="flex flex-wrap gap-x-4 gap-y-2 text-[10px] font-semibold">
@@ -141,13 +141,13 @@ sort($eventChoices, SORT_NATURAL | SORT_FLAG_CASE);
       <?php if ($request['confirmation_email_status'] !== 'sent'): ?>
       <form method="post" action="<?= base_url('executive/fund-requests/' . $requestId . '/retry-confirmation') ?>">
         <input type="hidden" name="<?= esc(csrf_token()) ?>" value="<?= esc(csrf_hash()) ?>">
-        <button class="fund-link" type="submit">Retry confirmation email</button>
+        <button class="fund-link" type="submit">Retry Confirmation Email</button>
       </form>
       <?php endif ?>
 
       <?php if ($status === 'pending'): ?>
       <details class="rounded-xl border border-white/10 bg-black/20">
-        <summary class="cursor-pointer list-none px-3 py-2 text-[11px] font-semibold text-brandCyan"><i class="fa-solid fa-gavel mr-2" aria-hidden="true"></i>Review this request</summary>
+        <summary class="cursor-pointer list-none px-3 py-2 text-[11px] font-semibold text-brandCyan"><i class="fa-solid fa-gavel mr-2" aria-hidden="true"></i>Review This Request</summary>
         <form method="post" action="<?= base_url('executive/fund-requests/' . $requestId . '/review') ?>" class="grid gap-2 p-3">
           <input type="hidden" name="<?= esc(csrf_token()) ?>" value="<?= esc(csrf_hash()) ?>">
           <label class="sr-only" for="remarks-<?= $requestId ?>">Review remarks</label>
@@ -160,12 +160,12 @@ sort($eventChoices, SORT_NATURAL | SORT_FLAG_CASE);
       </details>
       <?php else: ?>
       <div class="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[11px] leading-relaxed text-slate-400">
-        <span class="font-semibold text-slate-300"><?= esc(ucfirst($status)) ?></span><?= $request['reviewed_at'] ? ' · ' . esc($request['reviewed_at']) : '' ?>
+        <span class="font-semibold text-slate-300"><?= esc(daluyan_start_case($status)) ?></span><?= $request['reviewed_at'] ? ' · ' . esc($request['reviewed_at']) : '' ?>
         <p class="mt-1"><?= esc($request['review_remarks'] ?: 'No review remarks recorded.') ?></p>
         <?php if ($request['notification_email_status'] !== 'sent'): ?>
         <form method="post" action="<?= base_url('executive/fund-requests/' . $requestId . '/retry-email') ?>" class="mt-1">
           <input type="hidden" name="<?= esc(csrf_token()) ?>" value="<?= esc(csrf_hash()) ?>">
-          <button class="fund-link" type="submit">Retry decision email</button>
+          <button class="fund-link" type="submit">Retry Decision Email</button>
         </form>
         <?php endif ?>
       </div>

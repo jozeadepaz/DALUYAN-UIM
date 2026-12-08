@@ -16,8 +16,8 @@
   // still imports its events as all-day schedules.
   const eventImportColumns = ['eventName', 'eventDate', 'venue', 'startTime', 'endTime'];
   const eventImportRequiredColumns = ['eventName', 'eventDate', 'venue'];
-  const dutyLabels = { check_in: 'Check-in', check_out: 'Check-out', on_call: 'On-call' };
-  const attendanceStatusLabels = { checked_in: 'Checked in', complete: 'Complete', on_call: 'On call' };
+  const dutyLabels = { check_in: 'Check-In', check_out: 'Check-Out', on_call: 'On-Call' };
+  const attendanceStatusLabels = { checked_in: 'Checked In', complete: 'Complete', on_call: 'On Call' };
   const pageParameters = new URLSearchParams(window.location.search);
   const initialEvent = pageParameters.get('event') || '';
   const initialDays = pageParameters.get('days');
@@ -88,7 +88,7 @@
           <td>${window.execDashboardEscape(item.venue)}</td>
           <td class="whitespace-nowrap">${window.execDashboardDate(item.checkIn)}</td>
           <td class="whitespace-nowrap">${window.execDashboardDate(item.checkOut)}</td>
-          <td><span class="status-tag${statusClass}">${window.execDashboardEscape(attendanceStatusLabels[status] || status)}</span></td>
+          <td><span class="status-tag${statusClass}">${window.execDashboardEscape(attendanceStatusLabels[status] || window.execDashboardStartCase(status))}</span></td>
           <td class="whitespace-nowrap">${Number(item.hours).toFixed(2)} hrs</td>
         </tr>`;
       }).join('');
@@ -112,7 +112,7 @@
       attendanceUrl.searchParams.set('days', '365');
       return `<article class="panel attendance-event-card${item.isActive ? ' is-active' : ''}">
         <div class="flex items-start justify-between gap-3">
-          <div><span class="status-tag${item.isActive ? ' is-active-event' : ''}">${item.isActive ? 'ACTIVE EVENT' : 'EVENT'}</span><h3 class="mt-4 text-sm font-semibold text-slate-100">${window.execDashboardEscape(item.name)}</h3></div>
+          <div><span class="status-tag${item.isActive ? ' is-active-event' : ''}">${item.isActive ? 'Active Event' : 'Event'}</span><h3 class="mt-4 text-sm font-semibold text-slate-100">${window.execDashboardEscape(item.name)}</h3></div>
           ${item.managed ? `<button type="button" class="event-edit-button" data-event-edit="${item.id}" aria-label="Edit ${window.execDashboardEscape(item.name)}"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>` : ''}
         </div>
         <div class="attendance-event-meta">
@@ -179,7 +179,9 @@
         })
       });
       closeEventModal();
-      loadTracker().catch(() => {});
+      // A saved event changes the schedule, so the page reloads with the saved
+      // schedule instead of patching the rendered grid.
+      window.execDashboardReload(eventId ? 'Event updated.' : 'Event created.');
     } catch (error) {
       errorBox.textContent = error.message || 'Unable to save this event.';
       errorBox.classList.remove('hidden');
@@ -293,9 +295,9 @@
         method: 'POST',
         body: JSON.stringify({ rows })
       });
-      setEventImportFeedback(`Imported ${result.import.imported} events successfully.`);
-      await loadTracker().catch(() => {});
-      window.setTimeout(closeEventImport, 900);
+      // The import changes the schedule, so the page reloads with the saved
+      // events instead of patching the rendered grid.
+      window.execDashboardReload(`Imported ${result.import.imported} events successfully.`);
     } catch (error) {
       setEventImportFeedback(error.message || 'The import could not be completed.', true);
     } finally {
@@ -316,7 +318,7 @@
       <td>${window.execDashboardEscape(item.committee)}</td>
       <td>${window.execDashboardEscape(item.event)}</td>
       <td>${window.execDashboardEscape(item.venue)}</td>
-      <td><span class="status-tag">${window.execDashboardEscape(dutyLabels[item.dutyAction] || item.dutyAction)}</span></td>
+      <td><span class="status-tag">${window.execDashboardEscape(dutyLabels[item.dutyAction] || window.execDashboardStartCase(item.dutyAction))}</span></td>
       <td class="whitespace-nowrap">${window.execDashboardDate(item.createdAt)}</td>
       <td><div class="flex flex-wrap gap-2">
         <button type="button" class="action-button is-warm" data-attendance-review="${item.id}" data-decision="approved"><i class="fa-solid fa-check" aria-hidden="true"></i>Approve</button>
@@ -338,8 +340,8 @@
     setText('report-active-officers', stats.activeOfficers);
     setText('report-duty-hours', Number(stats.dutyHours).toFixed(2));
     setText('report-completed-entries', report.completedEntries);
-    setText('report-open-entries', `Checked in: ${report.openEntries}`);
-    setText('report-on-call-entries', `On call: ${report.onCallEntries}`);
+    setText('report-open-entries', `Checked In: ${report.openEntries}`);
+    setText('report-on-call-entries', `On Call: ${report.onCallEntries}`);
     const eventLabel = attendanceEventFilter && attendanceEventFilter.value ? ` · ${attendanceEventFilter.value}` : ' · all events';
     setText('report-period-label', `Last ${days} days · access scope${eventLabel}`);
 
@@ -413,8 +415,8 @@
     for (const id of ['report-attendance-entries', 'report-active-officers', 'report-duty-hours', 'report-completed-entries']) {
       setText(id, '—');
     }
-    setText('report-open-entries', 'Checked in: —');
-    setText('report-on-call-entries', 'On call: —');
+    setText('report-open-entries', 'Checked In: —');
+    setText('report-on-call-entries', 'On Call: —');
     setText('report-period-label', 'Report unavailable');
   }
 
@@ -456,7 +458,7 @@
       ['Officer', 'Email', 'Position', 'Committee', 'Event', 'Venue', 'Time in', 'Time out', 'Status', 'Duty hours'],
       ...visibleAttendanceRecords.map(item => [
         item.name, item.email, item.position, item.committee, item.event, item.venue,
-        item.checkIn, item.checkOut, attendanceStatusLabels[item.status] || item.status, item.hours
+        item.checkIn, item.checkOut, attendanceStatusLabels[item.status] || window.execDashboardStartCase(item.status), item.hours
       ])
     ];
     const csv = rows.map(row => row.map(csvValue).join(',')).join('\r\n');
@@ -537,12 +539,9 @@
       renderApprovals();
       return;
     }
-    showApprovalFeedback(`Attendance entry ${decision === 'approved' ? 'approved' : 'rejected'} successfully.`);
-    try {
-      await loadTracker();
-    } catch (error) {
-      showApprovalFeedback(`Review saved, but the queue could not be refreshed: ${error.message || 'data unavailable.'}`, true);
-    }
+    // The decision is saved, so the page reloads with the refreshed queue,
+    // totals, and sidebar badges.
+    window.execDashboardReload(`Attendance entry ${decision === 'approved' ? 'approved' : 'rejected'} successfully.`);
   }
 
   if (attendanceSearch) attendanceSearch.addEventListener('input', renderAttendanceRecords);

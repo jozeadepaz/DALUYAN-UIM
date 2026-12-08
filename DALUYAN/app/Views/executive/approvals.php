@@ -12,16 +12,16 @@ $canImportMechanisms = daluyan_user_can($user, 'reports.view_all');
       <h1>Pending <span class="grad-brand">Approvals</span></h1>
     </div>
     <div class="flex flex-wrap gap-2">
-      <button type="button" data-duty-punch="check_in" class="action-button is-warm"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>Time in</button>
-      <button type="button" data-duty-punch="check_out" class="action-button"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Time out</button>
+      <button type="button" data-duty-punch="check_in" class="action-button is-warm"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>Time In</button>
+      <button type="button" data-duty-punch="check_out" class="action-button"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Time Out</button>
       <?php if ($canImportMechanisms): ?>
-      <button type="button" data-mechanism-import="duty" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import duty Excel</button>
+      <button type="button" data-mechanism-import="duty" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Duty Excel</button>
       <?php endif ?>
     </div>
   </section>
 
   <section class="stats" aria-label="Attendance approval summary">
-    <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i></span><div><div class="stat-label">Awaiting review</div><div id="approval-total" class="stat-value">--</div><div class="subtle">Pending duty entries</div></div></article>
+    <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i></span><div><div class="stat-label">Awaiting Review</div><div id="approval-total" class="stat-value">--</div><div class="subtle">Pending duty entries</div></div></article>
     <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-people-group" aria-hidden="true"></i></span><div><div class="stat-label">Committees in queue</div><div id="approval-committees" class="stat-value">--</div><div class="subtle">Represented in pending entries</div></div></article>
     <article class="stat panel"><span class="stat-icon"><i class="fa-regular fa-clock" aria-hidden="true"></i></span><div><div class="stat-label">Oldest submission</div><div id="approval-oldest" class="stat-value text-lg">--</div><div class="subtle">Awaiting review since</div></div></article>
   </section>

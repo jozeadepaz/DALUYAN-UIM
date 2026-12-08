@@ -99,7 +99,7 @@ if (!isset($types[$preselectedType])) {
 
 <section class="stats" aria-label="Archive summary">
   <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-box-archive" aria-hidden="true"></i></span><div><div class="stat-label">Archived documents</div><div class="stat-value"><?= $total ?></div><div class="subtle">Decided records in your scope</div></div></article>
-  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span><div><div class="stat-label">Approved / released</div><div class="stat-value"><?= $approved ?></div><div class="subtle">Completed decisions</div></div></article>
+  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span><div><div class="stat-label">Approved / Released</div><div class="stat-value"><?= $approved ?></div><div class="subtle">Completed decisions</div></div></article>
   <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></span><div><div class="stat-label">Rejected</div><div class="stat-value"><?= $rejected ?></div><div class="subtle">Declined with remarks</div></div></article>
   <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></span><div><div class="stat-label">Decided this month</div><div class="stat-value"><?= $thisMonth ?></div><div class="subtle">Since the 1st</div></div></article>
 </section>
@@ -119,8 +119,8 @@ if (!isset($types[$preselectedType])) {
         <?php endforeach; ?>
       </select></label>
       <label><span class="sr-only">Filter by decision</span><select id="archive-status" class="field">
-        <option value="">All decisions</option>
-        <option value="approved">Approved / released</option>
+        <option value="">All Decisions</option>
+        <option value="approved">Approved / Released</option>
         <option value="rejected">Rejected</option>
       </select></label>
       <label><span class="sr-only">Filter by committee</span><select id="archive-committee" class="field">
@@ -142,7 +142,7 @@ if (!isset($types[$preselectedType])) {
         <?php
         $status = (string) $document['status'];
         $statusKey = ($status === 'approved' || $status === 'released') ? 'approved' : 'rejected';
-        $statusLabel = $status === 'released' ? 'Released' : ucfirst($status);
+        $statusLabel = daluyan_start_case($status);
         $meta = $typeMeta[$document['typeKey']] ?? ['label' => (string) $document['type'], 'icon' => 'fa-file'];
         $searchText = strtolower(implode(' ', [
             (string) $document['reference'], (string) $document['subject'], (string) $document['detail'],
@@ -239,7 +239,15 @@ if (!isset($types[$preselectedType])) {
         method: 'POST',
         body: JSON.stringify({ id: Number(button.dataset.id), type: button.dataset.type })
       });
-      button.textContent = result.sent ? 'Email sent' : 'Email still not sent';
+      if (result.sent) {
+        // Reload so the row and any counts settle on the saved state instead of
+        // leaving the officer to refresh by hand.
+        window.execDashboardReload('Notification email sent.');
+        return;
+      }
+      window.execDashboardShowStatus('The email still could not be sent. Try again in a moment.');
+      button.textContent = 'Email Still Not Sent';
+      button.disabled = false;
     } catch (error) {
       window.execDashboardShowStatus(error.message || 'The notification email could not be sent.');
       button.disabled = false;

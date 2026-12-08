@@ -29,6 +29,7 @@ $routes->group('api', function ($routes) {
     $routes->get('account-directory', 'Api::accountDirectory');
     $routes->post('account-status', 'Api::accountStatus');
     $routes->post('account-create', 'Api::accountCreate');
+    $routes->post('account-update', 'Api::accountUpdate');
     $routes->post('account-remove', 'Api::accountRemove');
     $routes->post('account-activate-all', 'Api::accountActivateAll');
     $routes->get('fund-requests-pending', 'Api::fundRequestsPending');
@@ -49,8 +50,16 @@ $routes->group('api', function ($routes) {
     $routes->post('import-fund', 'Api::importFund');
 });
 
-// Member dashboard — requires auth
+// Member dashboard — requires auth. Every tab is its own page so the member
+// workspace keeps the same shape as the executive workspace.
 $routes->get('my-dashboard', 'Dashboard::index', ['filter' => 'auth']);
+$routes->get('my-dashboard/attendance', 'Dashboard::attendance', ['filter' => 'auth']);
+$routes->get('my-dashboard/approvals', 'Dashboard::approvals', ['filter' => 'auth']);
+$routes->get('my-dashboard/dtn', 'Dashboard::dtn', ['filter' => 'auth']);
+$routes->get('my-dashboard/fund', 'FundRequests::myRequests', ['filter' => 'auth']);
+$routes->get('my-dashboard/fund/(:num)/summary', 'FundRequests::mySummary/$1', ['filter' => 'auth']);
+$routes->get('my-dashboard/fund/(:num)/file/(:segment)', 'FundRequests::myFile/$1/$2', ['filter' => 'auth']);
+$routes->get('my-dashboard/leave', 'Dashboard::leave', ['filter' => 'auth']);
 
 // Account profile — the officer's own details and the reusable e-signature.
 $routes->get('profile', 'Profile::index', ['filter' => 'auth']);

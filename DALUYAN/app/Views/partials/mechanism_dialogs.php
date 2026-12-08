@@ -57,7 +57,7 @@ $fundFormError = session()->getFlashdata('error') ? 'true' : 'false';
   #tool-modal { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; padding: 1rem; background: rgba(0, 0, 0, .75); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); overflow-y: auto; }
   #tool-modal.is-open { display: flex; }
   #tool-modal [hidden] { display: none !important; }
-  .dlg-panel { position: relative; width: 100%; max-width: 42rem; margin: 2rem 0; padding: 2rem; border: 1px solid rgba(255,255,255,.12); border-radius: 1.1rem; background: rgba(11,19,34,.97); box-shadow: 0 24px 60px rgba(0,0,0,.45); color: #f3f4f6; }
+  .dlg-panel { position: relative; width: 100%; max-width: 42rem; margin: 2rem 0; padding: 2rem; border: 1px solid rgba(255,255,255,.14); border-radius: 1.1rem; background: rgba(23,35,57,.97); box-shadow: 0 24px 60px rgba(0,0,0,.45); color: #f3f4f6; }
   .dlg-close { position: absolute; top: 1rem; right: 1rem; width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border: 0; border-radius: .6rem; background: transparent; color: #94a3b8; cursor: pointer; }
   .dlg-close:hover { background: rgba(255,255,255,.08); color: #fff; }
   .dlg-eyebrow { margin: 0 0 .55rem; color: #55CFF5; font-size: .76rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
@@ -95,7 +95,7 @@ $fundFormError = session()->getFlashdata('error') ? 'true' : 'false';
   #dtn-code { margin: .3rem 0 0; color: #6ee7b7; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.45rem; font-weight: 700; }
   #dtn-result .dlg-result-note { margin: .55rem 0 0; color: #94a3b8; font-size: .82rem; }
   #dtn-result .dlg-result-foot { margin: .55rem 0 0; color: #7c8aa0; font-size: .8rem; }
-  .dlg-toast { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 70; display: none; max-width: 24rem; padding: .85rem 1.1rem; border: 1px solid rgba(255,255,255,.12); border-radius: .8rem; background: #0b1322; color: #f3f4f6; font-size: .88rem; box-shadow: 0 18px 40px rgba(0,0,0,.45); }
+  .dlg-toast { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 70; display: none; max-width: 24rem; padding: .85rem 1.1rem; border: 1px solid rgba(255,255,255,.14); border-radius: .8rem; background: #182437; color: #f3f4f6; font-size: .88rem; box-shadow: 0 18px 40px rgba(0,0,0,.45); }
   .dlg-toast.is-open { display: block; }
   @media (min-width: 560px) { #modal-body .dlg-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   /* The fund form is built for a page section; inside the dialog it borrows the
@@ -106,6 +106,15 @@ $fundFormError = session()->getFlashdata('error') ? 'true' : 'false';
   #modal-body .fund-form-card > h2 { display: none; }
   #modal-body .fund-form { margin-top: 1rem; }
   #modal-body .fund-button { grid-column: 1 / -1; }
+  /* Phones: the panel fills the width, scrolls inside the screen, and keeps the
+     close button and the toast clear of the notch and the rounded edges. */
+  @media (max-width: 640px) {
+    #tool-modal { align-items: flex-start; padding: calc(.75rem + env(safe-area-inset-top)) .75rem calc(.75rem + env(safe-area-inset-bottom)); }
+    .dlg-panel { margin: .5rem 0 1.5rem; padding: 1.4rem 1.15rem 1.5rem; border-radius: .9rem; }
+    .dlg-title { margin-bottom: 1.1rem; font-size: 1.25rem; }
+    .dlg-close { top: .6rem; right: .6rem; width: 2.6rem; height: 2.6rem; }
+    .dlg-toast { left: .9rem; right: .9rem; bottom: calc(.9rem + env(safe-area-inset-bottom)); max-width: none; }
+  }
 </style>
 
 <script>

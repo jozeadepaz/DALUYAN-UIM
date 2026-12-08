@@ -29,8 +29,8 @@
       <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span><div><div class="stat-label">Completed shifts</div><div id="report-completed-entries" class="stat-value">--</div></div></article>
     </div>
     <div class="flex flex-wrap items-center gap-2" aria-label="Open and on-call attendance">
-      <span id="report-open-entries" class="status-tag is-pending">Checked in: --</span>
-      <span id="report-on-call-entries" class="status-tag">On call: --</span>
+      <span id="report-open-entries" class="status-tag is-pending">Checked In: --</span>
+      <span id="report-on-call-entries" class="status-tag">On Call: --</span>
       <span id="report-period-label" class="text-[10px] text-slate-500"></span>
     </div>
     <div class="grid gap-5 xl:grid-cols-2">
@@ -50,7 +50,7 @@
     <article class="panel overflow-hidden">
       <div class="panel-head flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div><h2 class="text-xs font-semibold">Export Event Attendance</h2><p class="mt-1 text-[10px] text-slate-500">Download up to 100 latest matching records as a CSV for Excel or Google Sheets.</p></div>
-        <button id="attendance-export" type="button" class="action-button is-warm" disabled><i class="fa-solid fa-file-export" aria-hidden="true"></i>Download CSV report</button>
+        <button id="attendance-export" type="button" class="action-button is-warm" disabled><i class="fa-solid fa-file-export" aria-hidden="true"></i>Download CSV Report</button>
       </div>
       <div class="panel-head">
         <label class="block w-full sm:max-w-sm"><span class="sr-only">Search report records</span><input id="attendance-search" class="field" type="search" placeholder="Filter export by officer, event, or committee..."></label>

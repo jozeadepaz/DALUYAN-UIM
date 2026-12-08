@@ -75,7 +75,7 @@ $councilServices = [
         'title' => 'Attendance Report',
         'tag' => 'Council-wide',
         'desc' => 'Review weekly duty hours and participation for the committees your account covers; approved duty imports are included automatically.',
-        'href' => $isExecutiveWorkspace ? base_url('executive/reports') : base_url('my-dashboard#attendance-overview'),
+        'href' => $isExecutiveWorkspace ? base_url('executive/reports') : base_url('my-dashboard/attendance'),
     ],
 ];
 
@@ -147,9 +147,9 @@ $renderService = static function (array $service, int $number): string {
       --cyan: #55CFF5;
       --orange: #FF6F32;
       --amber: #EEA61C;
-      --base: #060a12;
-      --muted: #94a3b8;
-      --line: rgba(255,255,255,.12);
+      --base: #101a2b;
+      --muted: #a9b8cc;
+      --line: rgba(255,255,255,.14);
       font-family: Poppins, sans-serif;
       background: var(--base);
       color: #f3f4f6;
@@ -158,7 +158,7 @@ $renderService = static function (array $service, int $number): string {
     body { min-height: 100vh; margin: 0; background: radial-gradient(ellipse at top right, rgba(0,136,179,.12), transparent 40%), var(--base); }
     a { color: inherit; text-decoration: none; }
     .wrap { width: min(1200px, calc(100% - 2rem)); margin: 0 auto; }
-    .site-header { border-bottom: 1px solid var(--line); background: rgba(6,10,18,.84); }
+    .site-header { border-bottom: 1px solid var(--line); background: rgba(16,26,43,.88); }
     .nav { min-height: 4.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
     .nav-links { display: flex; align-items: center; gap: 1rem; font-size: .72rem; font-weight: 600; color: #cbd5e1; }
     .nav-links a:hover { color: var(--cyan); }

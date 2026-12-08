@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS users (
   esignature_mime VARCHAR(64) NULL,
   esignature_uploaded_at DATETIME NULL,
   password_hash VARCHAR(255) NULL,
+  password_issued VARCHAR(255) NULL,
   active TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -174,10 +175,14 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   check_out_at DATETIME NULL,
   hours DECIMAL(8,2) NOT NULL DEFAULT 0,
   logged_by BIGINT UNSIGNED NOT NULL,
+  approval_status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'approved',
+  entry_request_id BIGINT UNSIGNED NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_attendance_time (check_in_at),
   INDEX idx_attendance_officer_status (officer_id, status, check_in_at),
   INDEX idx_attendance_committee_lookup (officer_id, check_in_at),
+  INDEX idx_attendance_approval (approval_status, check_in_at),
+  INDEX idx_attendance_entry_request (entry_request_id),
   CONSTRAINT fk_attendance_officer FOREIGN KEY (officer_id) REFERENCES users(id),
   CONSTRAINT fk_attendance_logger FOREIGN KEY (logged_by) REFERENCES users(id)
 ) ENGINE=InnoDB;
@@ -290,7 +295,18 @@ INSERT INTO role_permissions (role_key, permission_key) VALUES
   ('higher_executive', 'leave.review'),
   ('officer', 'attendance.submit_self'),
   ('officer', 'dtn.submit_self'),
-  ('officer', 'leave.submit_self')
+  ('officer', 'leave.submit_self'),
+  -- Committee roles sign in to the member workspace and file their own duty,
+  -- DTN, and leave records; what they may read is scoped per committee.
+  ('committee_head', 'attendance.submit_self'),
+  ('committee_head', 'dtn.submit_self'),
+  ('committee_head', 'leave.submit_self'),
+  ('committee_co_head', 'attendance.submit_self'),
+  ('committee_co_head', 'dtn.submit_self'),
+  ('committee_co_head', 'leave.submit_self'),
+  ('committee_member', 'attendance.submit_self'),
+  ('committee_member', 'dtn.submit_self'),
+  ('committee_member', 'leave.submit_self')
 ON DUPLICATE KEY UPDATE permission_key = VALUES(permission_key);
 
 INSERT INTO committees (committee_key, full_title, tag_color, icon) VALUES

@@ -49,7 +49,7 @@ $savedSignature = isset($user['id']) && function_exists('daluyan_user_signature'
           </span>
           <button class="fund-button fund-button-secondary" type="button" data-mechanism-import="fund">
             <i class="fa-solid fa-file-import" aria-hidden="true"></i>
-            <span>Import from Excel</span>
+            <span>Import From Excel</span>
           </button>
         </div>
       <?php endif ?>

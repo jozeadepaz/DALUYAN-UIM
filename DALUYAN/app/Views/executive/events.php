@@ -9,9 +9,9 @@
       <h1>Manage <span class="grad-brand">Events</span></h1>
     </div>
     <div class="flex flex-wrap gap-2">
-      <button id="create-event" type="button" class="action-button is-warm" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i>Create event</button>
+      <button id="create-event" type="button" class="action-button is-warm" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i>Create Event</button>
       <?php if ($canManageEvents): ?>
-      <button id="import-events" type="button" class="action-button" disabled><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import events Excel</button>
+      <button id="import-events" type="button" class="action-button" disabled><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Events Excel</button>
       <?php endif ?>
     </div>
   </section>
@@ -61,7 +61,7 @@
         <div id="event-modal-error" class="hidden rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200" role="alert"></div>
         <div class="flex justify-end gap-2">
           <button type="button" class="action-button" data-close-event-modal>Cancel</button>
-          <button id="event-save" type="submit" class="action-button is-warm"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>Save event</button>
+          <button id="event-save" type="submit" class="action-button is-warm"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>Save Event</button>
         </div>
       </form>
     </div>
@@ -82,9 +82,9 @@
         <p class="text-[10px] leading-relaxed text-slate-500">Required columns: eventName, eventDate, venue. Optional: startTime, endTime as HH:MM (leave blank for an all-day event). Use YYYY-MM-DD for eventDate; real Excel dates are converted automatically. Up to 100 rows per file.</p>
         <div id="event-import-feedback" class="hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
         <div class="flex flex-wrap justify-end gap-2">
-          <button id="event-import-template" type="button" class="action-button"><i class="fa-solid fa-download" aria-hidden="true"></i>Download template</button>
+          <button id="event-import-template" type="button" class="action-button"><i class="fa-solid fa-download" aria-hidden="true"></i>Download Template</button>
           <button type="button" class="action-button" data-close-event-import>Cancel</button>
-          <button id="event-import-submit" type="submit" class="action-button is-warm"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import events</button>
+          <button id="event-import-submit" type="submit" class="action-button is-warm"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Events</button>
         </div>
       </form>
     </div>

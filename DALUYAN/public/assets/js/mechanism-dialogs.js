@@ -33,6 +33,9 @@
 
   let currentUser = null;
   let sessionPromise = null;
+  // A completed submission sets this, and the dialog reloads the page once it
+  // closes so the queue, totals, and sidebar badges read the saved state.
+  let reloadAfterClose = null;
 
   function showToast(message, duration = 3600) {
     if (!toast) return;
@@ -188,7 +191,7 @@
         method: 'POST',
         body: JSON.stringify({ action, eventIds })
       });
-      showToast(result.message || (action === 'check_in' ? 'Time in recorded.' : 'Time out recorded.'), 5200);
+      reloadAfterClose = { message: result.message || (action === 'check_in' ? 'Time in recorded.' : 'Time out recorded.') };
       closeTool();
     } catch (error) {
       showToast(error.message || 'The punch could not be recorded.');
@@ -322,7 +325,7 @@
             <div class="dlg-actions"><button type="button" data-mechanism-close class="${secondaryButton}">Cancel</button><button type="submit" class="${primaryButton}">Submit Request</button></div>
           </section>
         </form>
-        <div id="dtn-result" class="dlg-result" hidden><p class="dlg-result-lead">Request submitted · pending Secretariat review</p><p id="dtn-code" class="dlg-result-code"></p><p class="dlg-result-note">Request reference only; the official DTN is assigned after release.</p><p id="dtn-email-status" class="dlg-result-note"></p><p class="dlg-result-foot">This window closes after the confirmation.</p></div>`
+        <div id="dtn-result" class="dlg-result" hidden><p class="dlg-result-lead">Request submitted · pending Secretariat review</p><p id="dtn-code" class="dlg-result-code"></p><p class="dlg-result-note">Request reference only; the official DTN is assigned after release.</p><p class="dlg-result-foot">This window closes after the confirmation.</p></div>`
       },
       duty: {
         subtitle: 'Council Operations Protocol',
@@ -445,9 +448,9 @@
       <p class="dlg-guidance">${spec.guidance}<br>Required columns: ${spec.headers.join(', ')}</p>
       <p data-import-feedback class="dlg-feedback" hidden role="status" aria-live="polite"></p>
       <div class="dlg-actions">
-        <button type="button" data-import-template="${mechanism}" class="${secondaryButton}"><i class="fa-solid fa-download" aria-hidden="true"></i>Download template</button>
+        <button type="button" data-import-template="${mechanism}" class="${secondaryButton}"><i class="fa-solid fa-download" aria-hidden="true"></i>Download Template</button>
         <button type="button" data-mechanism-close class="${secondaryButton}">Cancel</button>
-        <button type="submit" class="${primaryButton}"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import rows</button>
+        <button type="submit" class="${primaryButton}"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Rows</button>
       </div>
     </form>`;
     openDialog();
@@ -531,7 +534,9 @@
       const skipped = Number(result.import.skipped) || 0;
       const summary = `Imported ${result.import.imported} ${spec.title.toLowerCase()} successfully.`;
       setFeedback(`${summary}${skipped ? ` Skipped ${skipped} already on file.` : ''}`);
-      showToast(`${result.import.imported} ${spec.title.toLowerCase()} imported.`);
+      // The summary stays on screen briefly; closing the dialog reloads the
+      // page so every queue and total shows the imported rows.
+      reloadAfterClose = { message: `${summary}${skipped ? ` Skipped ${skipped} already on file.` : ''}` };
       window.setTimeout(closeTool, 1200);
     } catch (error) {
       setFeedback(error.message || 'The import could not be completed.', true);
@@ -547,6 +552,11 @@
     parkFundForm();
     modalBody.replaceChildren();
     modal.classList.remove('is-open');
+    if (reloadAfterClose) {
+      const pending = reloadAfterClose;
+      reloadAfterClose = null;
+      window.execDashboardReload(pending.message, pending.tone || 'success');
+    }
   }
 
   // One listener on the dialog frame closes it for the backdrop and for every
@@ -679,22 +689,21 @@
       });
       if (form.dataset.tool === 'dtn') {
         document.getElementById('dtn-code').textContent = result.request.code;
-        document.getElementById('dtn-email-status').textContent = result.request.confirmationSent
-          ? `Confirmation sent to ${result.request.email}.`
-          : 'Request saved, but confirmation email was not sent. Contact the Secretariat or ask them to retry notification.';
         document.getElementById('dtn-result').hidden = false;
         form.querySelector('button[type="submit"]').disabled = true;
-        // The confirmation is shown for a moment, then the dialog closes and
-        // the reference stays in the toast. The timer only closes the dialog
-        // if it still shows this submission, so reopening a tool is safe.
+        // The reference is shown for a moment, then the dialog closes and the
+        // page reloads with the same reference in the confirmation strip. The
+        // timer only closes the dialog if it still shows this submission, so
+        // reopening a tool is safe.
         const submittedCode = result.request.code;
-        showToast(`Request submitted: ${submittedCode}`, 6000);
+        reloadAfterClose = { message: `Request ${submittedCode} was filed and is now in the queue.` };
         window.setTimeout(() => {
           if (document.getElementById('dtn-code')?.textContent === submittedCode) closeTool();
         }, 3000);
         return;
       }
-      showToast('Leave request saved.');
+      // Leave is the only other tool here; the fund form posts natively.
+      reloadAfterClose = { message: form.dataset.tool === 'leave' ? 'Leave request saved.' : 'Request saved.' };
       closeTool();
     } catch (error) {
       showToast(error.message || 'The request could not be completed.');

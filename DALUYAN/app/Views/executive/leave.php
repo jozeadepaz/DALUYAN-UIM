@@ -53,9 +53,9 @@ $committeeChoices = daluyan_committee_filter_choices();
     <h1>Leave Review <span class="grad-brand">Queue</span></h1>
   </div>
   <div class="flex flex-wrap gap-2">
-    <button type="button" data-mechanism="leave" class="action-button is-warm"><i class="fa-solid fa-file-signature" aria-hidden="true"></i>File leave request</button>
+    <button type="button" data-mechanism="leave" class="action-button is-warm"><i class="fa-solid fa-file-signature" aria-hidden="true"></i>File Leave Request</button>
     <?php if ($canImportMechanisms): ?>
-    <button type="button" data-mechanism-import="leave" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import leave Excel</button>
+    <button type="button" data-mechanism-import="leave" class="action-button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Import Leave Excel</button>
     <?php endif ?>
   </div>
 </section>
@@ -68,10 +68,10 @@ $committeeChoices = daluyan_committee_filter_choices();
 <?php endif; ?>
 
 <section class="stats" aria-label="Leave review summary">
-  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i></span><div><div class="stat-label">Awaiting decision</div><div class="stat-value"><?= (int) $summary['pending'] ?></div><div class="subtle">Pending requests in your scope</div></div></article>
+  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i></span><div><div class="stat-label">Awaiting Decision</div><div class="stat-value"><?= (int) $summary['pending'] ?></div><div class="subtle">Pending requests in your scope</div></div></article>
   <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span><div><div class="stat-label">Approved</div><div class="stat-value"><?= (int) $summary['approved'] ?></div><div class="subtle">Approved requests in your scope</div></div></article>
   <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></span><div><div class="stat-label">Rejected</div><div class="stat-value"><?= (int) $summary['rejected'] ?></div><div class="subtle">Rejected requests in your scope</div></div></article>
-  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-clock" aria-hidden="true"></i></span><div><div class="stat-label">Oldest pending</div><div class="stat-value"><?= (int) $summary['oldestPendingDays'] ?><span class="text-sm font-medium text-slate-400"> day<?= (int) $summary['oldestPendingDays'] === 1 ? '' : 's' ?></span></div><div class="subtle">Waiting since submission</div></div></article>
+  <article class="stat panel"><span class="stat-icon"><i class="fa-solid fa-clock" aria-hidden="true"></i></span><div><div class="stat-label">Oldest Pending</div><div class="stat-value"><?= (int) $summary['oldestPendingDays'] ?><span class="text-sm font-medium text-slate-400"> day<?= (int) $summary['oldestPendingDays'] === 1 ? '' : 's' ?></span></div><div class="subtle">Waiting since submission</div></div></article>
 </section>
 
 <section class="panel overflow-hidden">
@@ -139,7 +139,7 @@ $committeeChoices = daluyan_committee_filter_choices();
               </div>
             </form>
             <?php else: ?>
-            <span class="text-[10px] text-slate-500">Read only</span>
+            <span class="text-[10px] text-slate-500">Read Only</span>
             <?php endif; ?>
           </td>
         </tr>

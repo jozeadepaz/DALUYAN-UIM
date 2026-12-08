@@ -99,7 +99,7 @@ $showApprover = in_array($roleKey, ['adviser', 'higher_executive'], true);
         <td class="font-medium text-slate-100">${window.execDashboardEscape(item.subject)}</td>
         <td class="max-w-xl whitespace-normal">${window.execDashboardEscape(item.detail)}</td>
         <td>${window.execDashboardEscape(item.committee || '—')}</td>
-        <td><span class="status-tag${statusClass}">${window.execDashboardEscape(status.replaceAll('_', ' '))}</span></td>
+        <td><span class="status-tag${statusClass}">${window.execDashboardStartCase(item.status)}</span></td>
         ${showApprover ? `<td class="whitespace-nowrap"><span class="block">${window.execDashboardEscape(item.reviewer || '—')}</span><span class="mt-1 block text-[10px] text-slate-500">${item.decidedAt ? window.execDashboardDate(item.decidedAt) : '—'}</span></td>` : ''}
         <td class="whitespace-nowrap">${window.execDashboardDate(item.createdAt)}</td>
       </tr>`;
