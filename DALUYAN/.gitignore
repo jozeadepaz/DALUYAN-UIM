@@ -6,12 +6,21 @@
 /php.exe
 /composer_*out*.txt
 /composer_err*.txt
+
+# Runtime storage. Only the folders are kept, through a .gitkeep marker, so a
+# fresh clone or a download from GitHub already has the paths CodeIgniter
+# writes to. Sessions, logs, debugbar traces, and uploads stay untracked.
 /writable/cache/*
+!/writable/cache/.gitkeep
 /writable/logs/*
+!/writable/logs/.gitkeep
 /writable/session/*
-/writable/uploads/*
+!/writable/session/.gitkeep
 /writable/debugbar/*
-!/writable/**/.gitkeep
+!/writable/debugbar/.gitkeep
+/writable/uploads/**
+!/writable/uploads/**/
+!/writable/uploads/**/.gitkeep
 
 # Local tooling installers — far above GitHub's 100 MB per-file limit.
 /QoderIDESetup*.exe
